@@ -1,0 +1,247 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{accentdark}{HTML}{256ABF}
+\definecolor{muted}{HTML}{52514E}
+\definecolor{ring}{HTML}{898781}
+\definecolor{metbg}{HTML}{CDE2FB}
+\definecolor{partbg}{HTML}{EEF4FC}
+\setbeamercolor{progress bar}{fg=accent}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\tikzset{
+  box/.style={draw=accent, fill=partbg, rounded corners=2pt, align=center, font=\footnotesize, inner sep=3pt},
+  snap/.style={draw=accentdark, fill=metbg, circle, minimum size=0.75cm, font=\footnotesize, inner sep=0pt},
+  ref/.style={draw=ring, fill=white, rounded corners=2pt, font=\scriptsize\ttfamily, inner sep=2pt},
+  link/.style={-{Stealth[length=4pt]}, accentdark},
+  parent/.style={-{Stealth[length=4pt]}, ring, dashed},
+}
+
+\title{Apache Iceberg: table versions and time travel}
+\subtitle{Seminar pitch}
+\author{Gregory Matsnev}
+\institute{ML engineering practices course, ITMO 2026}
+\date{23.11.2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{frame}{A folder of Parquet files keeps only the latest state of a table}
+  \begin{itemize}
+    \item A reader that lists the folder during a write sees part of the new files
+    \item An overwrite deletes the old files, so the earlier state of the table cannot be read again
+    \item Nothing records which files formed the table at a given moment
+    \item For a model, the training set cannot be read back once the table has changed
+  \end{itemize}
+
+  \medskip
+  Iceberg sets the opposite goals: a write is never partially visible, a read always uses a committed snapshot of the table, and readers take no locks.
+
+  \vfill
+  \footnotesize\textcolor{muted}{Source: Iceberg table spec, section ``Goals''.}
+\end{frame}
+
+\begin{frame}{Iceberg is an open table format: metadata files that list the data files of a table}
+  \begin{itemize}
+    \item A specification and its libraries; data stays in Parquet, Avro, or ORC files on S3, the Hadoop file system, or a local disk
+    \item Spark, Trino, Flink, Presto, Hive, and Impala read and write the same tables; PyIceberg does it from Python without Java
+    \item Started at Netflix in 2017 by Ryan Blue and Dan Weeks; donated to the Apache Software Foundation in November 2018; a top-level Apache project since May 2020
+    \item Current releases: Iceberg 1.12.0 (30.09.2026), PyIceberg 0.12.0 (01.09.2026)
+    \item Versions 1--3 of the table spec are adopted; version 4 is in development
+  \end{itemize}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Sources: iceberg.apache.org; Wikipedia, ``Apache Iceberg''; GitHub releases of apache/iceberg and apache/iceberg-python.}
+\end{frame}
+
+\begin{frame}{Each commit writes a new metadata file, and the catalog swaps one pointer}
+  \begin{columns}[T]
+    \column{0.4\textwidth}
+    \centering
+    \begin{tikzpicture}[node distance=0.32cm]
+      \node[box, minimum width=4.4cm] (cat) {Catalog\\table name $\to$ current metadata file};
+      \node[box, minimum width=4.4cm, below=of cat] (meta) {Metadata file (JSON)\\schemas, partition specs, snapshots, refs};
+      \node[box, minimum width=4.4cm, below=of meta] (list) {Manifest list\\one per snapshot};
+      \node[box, minimum width=4.4cm, below=of list] (man) {Manifests\\data files with column statistics};
+      \node[box, minimum width=4.4cm, below=of man] (data) {Data files\\Parquet, Avro, ORC};
+      \draw[link] (cat) -- (meta);
+      \draw[link] (meta) -- (list);
+      \draw[link] (list) -- (man);
+      \draw[link] (man) -- (data);
+    \end{tikzpicture}
+    \column{0.56\textwidth}
+    \begin{itemize}
+      \item A commit writes new files, then swaps the pointer in the catalog atomically: readers see all of the commit or none of it
+      \item A reader uses the snapshot that was current when it loaded the metadata, until it refreshes
+      \item If another commit lands first, the writer retries on the new version (optimistic concurrency)
+      \item Files are never changed after they are written, so the table works on object stores such as S3
+      \item Planning a read follows the tree from one metadata file, without listing folders
+    \end{itemize}
+  \end{columns}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Source: Iceberg table spec, sections ``Overview'' and ``Optimistic Concurrency''.}
+\end{frame}
+
+\begin{frame}{A snapshot is one table version: all data files after a commit}
+  \begin{columns}[T]
+    \column{0.42\textwidth}
+    \centering
+    \begin{tikzpicture}[node distance=0.5cm and 0.55cm]
+      \node[snap] (s1) {S1};
+      \node[snap, right=of s1] (s2) {S2};
+      \node[snap, right=of s2] (s3) {S3};
+      \node[font=\scriptsize, text=muted, above=0.05cm of s1] {append};
+      \node[font=\scriptsize, text=muted, above=0.05cm of s2] {append};
+      \node[font=\scriptsize, text=muted, above=0.05cm of s3] {overwrite};
+      \node[box, below=1.1cm of s1] (m1) {M1};
+      \node[box, below=1.1cm of s2] (m2) {M2};
+      \node[box, below=1.1cm of s3] (m3) {M3};
+      \draw[parent] (s2) -- (s1);
+      \draw[parent] (s3) -- (s2);
+      \draw[link] (s1) -- (m1);
+      \draw[link] (s2) -- (m1);
+      \draw[link] (s2) -- (m2);
+      \draw[link] (s3) -- (m2);
+      \draw[link] (s3) -- (m3);
+    \end{tikzpicture}
+
+    \medskip
+    \raggedright\scriptsize\textcolor{muted}{S: snapshot, M: manifest; dashed: parent snapshot. M3 replaces M1 in S3; S1 and S2 still list M1.}
+    \column{0.54\textwidth}
+    \begin{itemize}
+      \item A snapshot records its ID, its parent's ID, a sequence number that orders commits, the creation time, the schema ID, and the operation: append, replace, overwrite, or delete
+      \item An append adds a manifest and keeps the old ones, so snapshots share manifests
+      \item An overwrite or a delete drops files from the new snapshot only; the older snapshots still list them, and the files stay on storage
+      \item ``Version'' in the query syntax of Spark means a snapshot ID
+    \end{itemize}
+  \end{columns}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Source: Iceberg table spec, sections ``Snapshots'' and ``Sequence Numbers''.}
+\end{frame}
+
+\begin{frame}{Time travel reads an earlier snapshot by its ID, by a timestamp, or by a name}
+  \small
+  \begin{tabular}{@{}L{2.3cm}L{5.4cm}L{4.6cm}@{}}
+    \toprule
+    Address & Which snapshot is read & Spark SQL clause \\
+    \midrule
+    Snapshot ID & exactly that snapshot & \texttt{VERSION AS OF} id \\
+    Timestamp & the snapshot that was current at that time, from the snapshot log & \texttt{TIMESTAMP AS OF} time \\
+    Tag or branch & the snapshot the name points to & \texttt{VERSION AS OF} name \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \begin{itemize}
+    \item The snapshot log in the metadata file records which snapshot was current from when; after a rollback it can differ from the parent chain, and time travel by timestamp follows the log
+    \item Time travel to a timestamp before the first logged snapshot raises an error
+    \item Metadata tables (files, manifests, partitions) can be read at an earlier snapshot too
+  \end{itemize}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Sources: Iceberg table spec, appendix F, ``Point in Time Reads''; Iceberg docs, ``Spark Queries''. PyIceberg has the same three: snapshot\_by\_id, snapshot\_as\_of\_timestamp, snapshot\_by\_name.}
+\end{frame}
+
+\begin{frame}{An old snapshot reads with the schema it was written with}
+  \begin{itemize}
+    \item Columns are identified by integer IDs that are unique in the table, so add, drop, rename, and reorder change only the metadata file; no data file is rewritten
+    \item Each snapshot stores the ID of the schema that was current when it was created
+    \item In Spark, time travel by snapshot ID, timestamp, or tag returns the columns of that snapshot's schema; a read of a branch uses the current table schema
+    \item The partition spec evolves the same way: files keep the spec they were written with, and queries filter on column values while Iceberg derives the partition filters (hidden partitioning)
+  \end{itemize}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Sources: Iceberg table spec, sections ``Goals'', ``Schemas and Data Types'', ``Partitioning''; Iceberg docs, ``Spark Queries'', ``Schema selection in time travel queries''.}
+\end{frame}
+
+\begin{frame}{Tags and branches give versions names and their own retention}
+  \begin{columns}[T]
+    \column{0.44\textwidth}
+    \centering
+    \begin{tikzpicture}[node distance=0.4cm]
+      \node[snap] (s1) {S1};
+      \node[snap, right=of s1] (s2) {S2};
+      \node[snap, right=of s2] (s3) {S3};
+      \node[snap, above right=0.5cm and 0.4cm of s3] (s4) {S4};
+      \draw[parent] (s2) -- (s1);
+      \draw[parent] (s3) -- (s2);
+      \draw[parent] (s4) -- (s3);
+      \node[ref, above=0.3cm of s1] (tag) {tag train-v1};
+      \draw[link] (tag) -- (s1);
+      \node[ref, above=0.3cm of s4] (audit) {branch audit};
+      \draw[link] (audit) -- (s4);
+      \node[ref, below=0.3cm of s3] (main) {branch main};
+      \draw[link] (main) -- (s3);
+      \draw[link, dashed] (main.east) to[bend right=30] node[right, font=\scriptsize, text=muted, align=left] {publish:\\fast-forward} (s4.south east);
+    \end{tikzpicture}
+    \column{0.52\textwidth}
+    \begin{itemize}
+      \item A tag names one snapshot; a branch is a named line of snapshots that takes commits; \texttt{main} is a branch
+      \item Write-audit-publish: a job writes a batch to an audit branch, a check reads it, and only then \texttt{main} moves to it
+      \item Each tag and branch sets how long it is kept; a branch also sets how many of its snapshots to keep and for how long
+    \end{itemize}
+  \end{columns}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Sources: Iceberg table spec, section ``Snapshot References''; Iceberg docs, ``Branching and Tagging''.}
+\end{frame}
+
+\begin{frame}{By default, expiration removes unnamed snapshots older than 5 days}
+  \begin{itemize}
+    \item Expiration exists to free storage: a deleted or replaced data file can be removed only after every snapshot that lists it has expired
+    \item It runs as a maintenance procedure (\texttt{expire\_snapshots} in Spark) and keeps
+    \begin{itemize}
+      \item every snapshot that a tag or a branch points to (a named snapshot)
+      \item on each branch, the snapshots younger than \texttt{max-snapshot-age-ms} and the latest \texttt{min-snapshots-to-keep}
+    \end{itemize}
+    \item Defaults: 5 days, 1 snapshot; tags and branches are kept forever, and \texttt{main} never expires
+    \item Time travel reaches only the snapshots that are kept: with the defaults, a snapshot ID logged a month ago can already be gone, a tagged snapshot cannot
+  \end{itemize}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Sources: Iceberg table spec, section ``Snapshot Retention Policy''; Iceberg docs, ``Configuration'' (history.expire.* properties).}
+\end{frame}
+
+\begin{frame}{Format version 3 gives each row an ID that it keeps across table versions}
+  \footnotesize
+  \begin{tabular}{@{}lL{11.2cm}@{}}
+    \toprule
+    Format & Adds \\
+    \midrule
+    v1 & Analytic tables over immutable Parquet, Avro, and ORC files \\
+    v2 & Row-level deletes: delete files mark rows deleted without rewriting data files; snapshot sequence numbers \\
+    v3 & Row lineage; deletion vectors (a bitmap of deleted rows per data file); variant, geometry, geography, and nanosecond timestamp types; column default values; table encryption keys \\
+    v4 & In development: one root manifest per snapshot, data files stored together with their deletion vectors, relative file locations \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \small
+  \begin{itemize}
+    \item Row lineage: \texttt{\_row\_id} is assigned when a row is added and kept when an engine updates the row; \texttt{\_last\_updated\_sequence\_number} is the sequence number of the commit that last changed it
+    \item So the rows changed after a snapshot are those with a larger \texttt{\_last\_updated\_sequence\_number}; updates written as equality deletes get new row IDs
+  \end{itemize}
+
+  \vfill
+  \footnotesize\textcolor{muted}{Source: Iceberg table spec, sections ``Format Versioning'' and ``Row Lineage''.}
+\end{frame}
+
+\begin{frame}{For ML, a tag on the training table is the version a run can be reproduced from}
+  \begin{itemize}
+    \item Before training, tag the current snapshot of the training table and log the tag and the snapshot ID with the run
+    \item A later read of the tag returns the same files and the same columns after any number of appends, deletes, and schema changes, and expiration keeps it while the tag exists
+    \item Tag the evaluation table too, so that every model is scored on the same rows
+    \item Write new batches to an audit branch and publish to \texttt{main} after the data checks pass, so training jobs read only checked data
+    \item With format version 3, row IDs join predictions and labels to the rows they came from, across versions
+  \end{itemize}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,22 @@
+name: iceberg-lab
+
+services:
+  rest:
+    image: apache/iceberg-rest-fixture:1.10.1
+    environment:
+      CATALOG_WAREHOUSE: /warehouse
+      CATALOG_URI: jdbc:sqlite:/warehouse/catalog.db
+    volumes:
+      - ./warehouse:/warehouse
+    ports:
+      - "8181:8181"
+
+  spark:
+    build: .
+    command: ["sleep", "infinity"]
+    depends_on:
+      rest:
+        condition: service_healthy
+    volumes:
+      - ./warehouse:/warehouse
+      - ./sql:/sql:ro
