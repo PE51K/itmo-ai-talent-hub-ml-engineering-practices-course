@@ -20,15 +20,15 @@ Slide numbers are the ones printed on the slides.
 
 | File | Slide | Claims checked |
 |---|---|---|
-| `sql/01_commits.sql` | 3 | One metadata file per commit; one snapshot per insert, with its parent; one manifest list per snapshot; Parquet data files |
-| `sql/02_snapshots.sql` | 4 | Operations append, append, overwrite; one manifest shared by 2 snapshots; the file a delete replaced is still listed by older snapshots and still on storage |
-| `sql/03_time_travel.sql` | 5 | The same rows by snapshot ID, by commit time, and by tag; a metadata table read at a tag; a rollback recorded in the snapshot log but not in the parent chain |
-| `sql/04_schema.sql` | 6 | A column change writes no data file and no snapshot; a tag reads the old columns, a branch the current ones; one filter reads files of 2 partition specs |
-| `sql/05_branches.sql` | 7 | Retention of a tag and a branch; write-audit-publish with a label check before the fast-forward of `main` |
-| `sql/06_expiration.sql` | 8 | Nothing expires under the 5-day default; a tag keeps its snapshot and the files it lists; without the tag, both are deleted |
-| `sql/07_row_lineage.sql` | 9 | In format version 3, an update keeps `_row_id` and sets `_last_updated_sequence_number`; a delete writes a deletion vector in a Puffin file |
+| `sql/01_commits.sql` | 8 | One metadata file per commit; one snapshot per insert, with its parent; one manifest list per snapshot; Parquet data files |
+| `sql/02_snapshots.sql` | 7, 9 | Operations append, append, overwrite; one manifest shared by 2 snapshots; the file a delete replaced is still listed by older snapshots and still on storage |
+| `sql/03_time_travel.sql` | 10 | The same rows by snapshot ID, by commit time, and by tag; a metadata table read at a tag; a rollback recorded in the snapshot log but not in the parent chain |
+| `sql/04_schema.sql` | 9, 10 | A column change writes no data file and no snapshot; a tag reads the old columns, a branch the current ones; one filter reads files of 2 partition specs |
+| `sql/05_branches.sql` | 11 | Retention of a tag and a branch; write-audit-publish with a label check before the fast-forward of `main` |
+| `sql/06_expiration.sql` | 12 | Nothing expires under the 5-day default; a tag keeps its snapshot and the files it lists; without the tag, both are deleted |
+| `sql/07_row_lineage.sql` | 9, 14 | In format version 3, an update keeps `_row_id` and sets `_last_updated_sequence_number`; a delete writes a deletion vector in a Puffin file |
 
-Slide 10 combines the tag of `03_time_travel.sql`, the audit branch of `05_branches.sql`, and the retention of `06_expiration.sql`.
+Slide 14 combines the tag of `03_time_travel.sql`, the audit branch of `05_branches.sql`, and the retention of `06_expiration.sql`. The rollback in `03_time_travel.sql` is in the questions of [`notes.md`](../notes.md).
 
 ## Checks outside the SQL files
 

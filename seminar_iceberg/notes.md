@@ -1,86 +1,88 @@
 # Presenter notes: Apache Iceberg, table versions and time travel
 
-The talk has a title slide and 10 numbered slides and runs about 14 minutes, which leaves 1 minute of the 15 for questions. Each time is an estimate: the length of the note at 130 spoken words per minute, rounded up to half a minute. Slide numbers are the ones printed on the slides. The sources of every claim are on the slides and in [`README.md`](README.md); [`lab/`](lab/README.md) runs each claim of slides 3-9 in Spark.
+The talk has a title slide and 14 numbered slides in 6 parts and runs about 12.75 minutes, which leaves 2.25 minutes of the 15 for questions. Each time is an estimate: the length of the note at 130 spoken words per minute, rounded up to a quarter minute. Slide numbers are the ones printed on the slides; each slide shows its part at the bottom left. The sources of every claim are on the slides and in [`README.md`](README.md); [`lab/`](lab/README.md) runs the claims in Spark.
 
-## Title slide (0.5 min)
+## Title slide (0.25 min)
 
-The topic is how Apache Iceberg keeps versions of a table and how a reader goes back to an earlier version, which is called time travel. For a machine learning (ML) engineer, a version of a table is the exact training set a model was trained on. The talk explains what Iceberg does and how; it shows no code.
+Iceberg keeps versions of a table and lets a reader go back to them. The talk builds from basic terms to Iceberg's files, commits, and reads, and ends with machine learning (ML).
 
-## Slide 1: a folder of Parquet files keeps only the latest state (1.5 min)
+## Slide 1: a table is a schema and a set of data files (1 min)
 
-Start from a table stored as a folder of Parquet files: the table is whatever files the folder holds right now. It has three problems. A reader that lists the folder while a job writes into it gets part of the new files. An overwrite deletes old files, so yesterday's state of the table is gone. And nothing records which files made up the table at a given moment.
+The running example is a table of product reviews with a sentiment label. A table is rows with the same named, typed columns; the list of columns is the schema. The rows live in data files, here two Parquet files. Parquet is column-oriented: it stores the values of one column together. A partition is the rows that share a value, such as one day, so a query for one day skips the files of other days.
 
-For ML, all three end in one failure: once the table has changed, nobody can read back the rows a model was trained on, so the training run cannot be reproduced and two models cannot be compared on the same data.
+The files sit on object storage such as S3, a store of whole files. Iceberg needs only three operations from it: write a new file, read from any offset, and delete a file. It never edits a file in place and needs no rename, so it works on S3.
 
-Iceberg's specification states the opposite as its goals: a write is never partially visible, every read uses a committed snapshot, and readers take no locks.
+## Slide 2: a plain folder of data files has no commits (1 min)
 
-## Slide 2: Iceberg is an open table format (1.5 min)
+A commit is a change that becomes visible all at once or not at all; that property is called atomic. A version is the state of the table's data after one commit, and time travel is a read of an earlier version.
 
-Iceberg is a table format: a specification of metadata files plus libraries that read and write them, with no server of its own. The data stays in ordinary Parquet, Avro, or ORC files on S3, the Hadoop file system, or a local disk; Iceberg adds files that list which data files form the table.
+A plain folder of Parquet files has none of them. A reader that lists the folder during a write gets part of the new files, an overwrite deletes yesterday's state, and nothing records which files formed the table at a given time.
 
-Because the format is open, several engines work on the same table: Spark, Trino, Flink, Presto, Hive, and Impala. From Python, PyIceberg reads and writes tables without Java.
+For ML, the last row is the failure: once the table has changed, nobody can read back the rows a model was trained on, so the run cannot be repeated. Iceberg's specification sets the opposite as its goals.
 
-Ryan Blue and Dan Weeks started Iceberg at Netflix in 2017, it went to the Apache Software Foundation in November 2018, and it has been a top-level Apache project since May 2020. The current releases are Iceberg 1.12.0 from 30 September 2026 and PyIceberg 0.12.0 from 1 September 2026. Versions 1 to 3 of the table format are adopted; version 4 is in development. Slide 9 returns to the format versions; until then, "version" means a version of the table's data.
+## Slide 3: Iceberg is a table format (1 min)
 
-## Slide 3: each commit writes a new metadata file (1.5 min)
+Iceberg is a table format: a specification of metadata files plus the libraries that read and write them. It has no server of its own; the data stays in Parquet, Avro, or ORC files, and engines such as Spark, Trino, and PyIceberg work on the same tables. "Format version" means the version of the specification, with versions 1 to 3 in use; everywhere else, "version" means a version of the table's data.
 
-Walk the tree from top to bottom. The catalog maps a table name to its current metadata file. The metadata file holds the schemas, partition specs, snapshots, and named references. Each snapshot points to a manifest list, which points to manifests, which list data files with their column statistics.
+The table maps each general term to Iceberg's. A version is a snapshot. A commit is a new metadata file plus an atomic swap of one pointer in the catalog. The list of data files is a manifest list that lists manifests. A name is a tag, which is fixed, or a branch, which moves with each commit.
 
-A commit never edits a file. It writes new data files and new metadata, then asks the catalog to swap the pointer from the old metadata file to the new one. The swap is atomic, so a reader sees the whole commit or none of it.
+## Slide 4: a tree of files under one catalog pointer (1 min)
 
-A reader keeps using the snapshot it loaded until it refreshes, so commits during a long read do not disturb it. A writer assumes nobody commits first; if someone does, the swap fails and the writer retries on the new version. This is optimistic concurrency.
+Walk the tree from the top. The catalog maps the table name to the current metadata file. The metadata file, in JSON, holds the schemas, the snapshots, and their names. Each snapshot points to one manifest list, an Avro file with one row per manifest and its partition ranges. Each manifest has one row per data file, with the partition, the row count, and per column the minimum, maximum, and null count.
 
-Files are written once and never changed, so Iceberg works on object stores such as S3. Planning a read follows the tree from one metadata file, with no listing of folders.
+Two properties carry the rest of the talk. Every file is written once and never changed. And a reader reaches every file through the arrows, so it lists no folders: the specification sets as a goal that planning a scan takes a constant number of remote calls.
 
-## Slide 4: a snapshot is one table version (1.5 min)
+## Slide 5: the catalog keeps one pointer per table (1 min)
 
-A snapshot is the complete list of data files in the table after one commit, so each snapshot is a version of the table. It records its ID, the ID of its parent, a sequence number that orders commits, the creation time, the ID of the schema, and the operation: append, replace, overwrite, or delete.
+The catalog stores one thing per table: the location of the current metadata file. It is a service or a database, such as an Iceberg REST service, Hive Metastore, AWS Glue, or an SQL database, and it performs the atomic swap at each commit.
 
-On the diagram, S1 appends data listed in manifest M1. S2 appends again: it writes a new manifest M2 and reuses M1 as it is, so an append costs only the new files. S3 is an overwrite: it writes M3 in place of M1. M1 is gone from S3, but S1 and S2 still list it, and its data files stay on storage. Time travel depends on this: an old snapshot is readable as long as the files it lists are not deleted.
+Everything else is files under the table location, by default in two folders. The metadata folder holds one metadata file per commit, here for the create and two inserts. Each insert also wrote one manifest list for its snapshot and one manifest. The data folder holds the Parquet files. Metadata records each file by its full path, so data files can also live elsewhere.
 
-When Spark syntax says "version", it means a snapshot ID.
+## Slide 6: the metadata file is one JSON document (0.75 min)
 
-## Slide 5: time travel by ID, timestamp, or name (1.5 min)
+This is a shortened metadata file; real snapshot IDs are 64-bit integers, here they are 1 and 2. `current-snapshot-id` names what a plain read returns. `refs` holds the names: `main` is a branch and `train-v1` a tag, each with a snapshot ID. Each entry in `snapshots` has the ID, the parent, the sequence number, the commit time, the operation, the manifest list, and the ID of the schema it was written with. The two logs record which snapshot was current from when and the earlier metadata files. Each commit writes a full new copy of this file.
 
-There are three ways to address a version. A snapshot ID gives exactly that snapshot. A timestamp gives the snapshot that was current at that moment. A name gives the snapshot that a tag or a branch points to. In Spark SQL these are the clauses `VERSION AS OF` with an ID or a name, and `TIMESTAMP AS OF` with a time; PyIceberg has a method for each of the three.
+## Slide 7: a snapshot is one version, and snapshots share manifests (0.75 min)
 
-For timestamps, Iceberg uses the snapshot log, a list in the metadata file of which snapshot became current when. The log can differ from the parent chain: after a rollback, the table's current snapshot jumps back, and the log records that jump. Time travel by timestamp follows the log, so it returns the snapshot that readers got at that time.
+A snapshot is the complete list of data files after one commit, so it is a version. S1 appends data listed in manifest M1. S2 appends again: it writes M2 and reuses M1, so an append writes only the new files. S3 is an overwrite and lists M3 in place of M1. S1 and S2 still list M1, so its data files stay on storage; time travel depends on this.
 
-Time travel to a timestamp earlier than the first logged snapshot raises an error. The metadata tables, such as the list of files or partitions, can also be read as of an earlier snapshot.
+## Slide 8: a commit writes from the bottom up, then swaps one pointer (1 min)
 
-## Slide 6: an old snapshot reads with its own schema (1 min)
+A commit writes the tree from the bottom up: step 1 the data file, step 2 a manifest that lists it, step 3 a manifest list with the new manifest and M1, step 4 a metadata file with the new snapshot and `main` moved to it. Readers still see nothing, because the catalog points to the old metadata file.
 
-Every column has an integer ID that is unique in the table, and data files refer to columns by these IDs. So adding, dropping, renaming, or reordering a column changes only the metadata file; no data file is rewritten.
+Step 5 asks the catalog to swap the pointer from the base metadata file to the new one. The swap is atomic, so readers see the whole commit or none of it.
 
-Each snapshot stores the ID of the schema that was current when it was created. In Spark, time travel by snapshot ID, timestamp, or tag returns the columns of that old schema: a feature column added last week does not appear in last month's training set. A read of a branch is the exception and uses the current schema.
+If two writers commit at once, the first swap wins and the catalog rejects the second. The second writer applies its change to the new version and retries; this is optimistic concurrency.
 
-Partitioning evolves the same way. Queries filter on column values, Iceberg derives the partition filters itself, which is called hidden partitioning, and files written under an old partition spec stay readable.
+## Slide 9: deletes, updates, and schema changes also only add files (0.75 min)
 
-## Slide 7: tags and branches (1.5 min)
+In the default mode, copy-on-write, a delete or an update writes copies of the affected data files without the deleted rows; older snapshots still list the originals. In merge-on-read mode, the writer adds a delete file that marks rows as deleted, and readers apply it at read time; in format version 3, it is a deletion vector in a Puffin file. Schema and partitioning changes, tags, and branches write only a metadata file: columns are tracked by ID, so a rename rewrites no data.
 
-A snapshot ID is a 64-bit integer; Iceberg also lets you give a snapshot a name. A tag is a name for one snapshot, such as `train-v1`. A branch is a named line of snapshots that accepts new commits; `main` is the default branch.
+## Slide 10: time travel is a normal read from an older snapshot (1 min)
 
-Branches give a pattern called write-audit-publish. A job writes a new batch to an audit branch; readers of `main` do not see it. A check reads the branch, for example a data quality test. Only if it passes does `main` move forward to the audited snapshot, the arrow on the diagram.
+Every read takes five steps. The engine gets the current metadata file and picks a snapshot, by default the current one. In its manifest list, it skips manifests whose partition ranges cannot match the filter; in the manifests, it skips data files whose column ranges cannot match. Then it reads the rest with the snapshot's schema.
 
-Each tag and branch carries its own retention: how long the name is kept, and for a branch how many of its snapshots to keep and for how long. The Iceberg documentation gives examples: weekly tags kept for a month, a yearly tag kept forever, a test branch kept for 7 days.
+Time travel changes only step 2: a snapshot ID is looked up in `snapshots`, a timestamp in the snapshot log, a name in `refs`. No data is copied. Spark reads an old snapshot with its own schema, so a column added last week does not appear in last month's training set; a branch is read with the current schema.
 
-## Slide 8: expiration removes unnamed snapshots older than 5 days (1.5 min)
+## Slide 11: tags and branches give snapshots names (0.75 min)
 
-Versions cost storage: a data file deleted from the table stays on storage while any snapshot still lists it. Snapshot expiration frees that storage. It is a maintenance procedure, `expire_snapshots` in Spark, that someone schedules.
+A snapshot ID is a 64-bit integer, so Iceberg lets you name snapshots. A tag names one snapshot and never moves. A branch is a named line of snapshots that accepts commits; `main` is the default one.
 
-The procedure keeps every snapshot that a tag or a branch points to. On each branch it also keeps the snapshots younger than the maximum age and at least the minimum number of recent ones. Everything else is removed, and then the data files that no remaining snapshot lists can be deleted.
+Branches give write-audit-publish. A job commits a batch to an `audit` branch, which readers of `main` do not see. A check reads the branch, for example a test that every label is 0 or 1. Only if it passes does `main` move to it. Each name also sets how long it is kept.
 
-The defaults are a maximum age of 5 days and a minimum of 1 snapshot; tags and branches are kept forever, and `main` never expires. The consequence for ML: a snapshot ID written into a run log a month ago can already be gone, while a tagged snapshot is still there. Time travel reaches only what retention keeps.
+## Slide 12: expiration deletes old unnamed snapshots (1 min)
 
-## Slide 9: format version 3 adds row lineage (1 min)
+Old versions cost storage, and expiration frees it. `expire_snapshots` is a maintenance procedure that someone has to schedule. It keeps every snapshot that a tag or a branch points to and, on each branch, the snapshots younger than the maximum age and at least the minimum number of recent ones: by default 5 days and 1 snapshot. Then it deletes the data files that no kept snapshot lists.
 
-Here "version" means the version of the format, not of the data. Version 1 defined analytic tables over immutable files. Version 2 added row-level deletes without rewriting data files. Version 3 added row lineage, deletion vectors, new types, column default values, and encryption keys. Version 4 is in development.
+On the timeline, S1 is older than 5 days but tagged, so it stays; S2 is older and unnamed, so it expires. For ML, a snapshot ID written into a run log a month ago can be gone, while a tagged snapshot is still there.
 
-Row lineage is the part about table versions. Each row gets a `_row_id` when it is added, and an engine keeps that ID when it updates the row. A second field records the sequence number of the commit that last changed the row, so the rows changed after a snapshot are those with a larger number. Updates written as equality deletes get new row IDs.
+## Slide 13: three rules give a table versions (0.75 min)
 
-## Slide 10: a tag on the training table makes a run reproducible (1 min)
+Everything so far follows from three rules. Immutable files keep old versions readable, and deleted rows stay on storage until expiration. A tree per version that shares unchanged subtrees makes a version cost only its new metadata, and every commit writes a metadata file and a manifest list, even for one row. One atomic pointer per table makes a commit all or nothing, and writers to one table compete for it. Git keeps versions of code with the same rules, blobs, trees, commits with parents, and `git gc`, with one pointer per branch.
 
-Before training, tag the current snapshot of the training table and log the tag and the snapshot ID with the run. A later read of that tag returns the same files and the same columns, however the table changed since, and expiration keeps it while the tag exists. Tag the evaluation table too, so that every model is scored on the same rows. Write new batches to an audit branch and publish to `main` only after the data checks pass, so training jobs read only checked data. With format version 3, row IDs connect predictions and labels to the rows they came from across versions.
+## Slide 14: a tag on the training table makes a run reproducible (0.75 min)
+
+Before training, tag the current snapshot of the training table and log the tag and the snapshot ID with the run. A later read of the tag returns the same files and columns, however the table changed, and expiration keeps it while the tag exists. Tag the evaluation table too, so every model is scored on the same rows. Publish new batches to `main` only after the checks on the audit branch pass. In format version 3, `_row_id` stays with a row through updates, so predictions join back to their rows across versions.
 
 ## Questions to expect
 
@@ -88,6 +90,7 @@ Before training, tag the current snapshot of the training table and log the tag 
 |---|---|
 | Does time travel copy data? | No. An old snapshot lists files that are still on storage; a read of it opens those files. |
 | What does a version cost? | The new metadata files of each commit, and the old data files that a kept snapshot still lists. Expiration frees both. |
-| What is a catalog in practice? | A service or database that maps table names to metadata files and performs the atomic swap; PyIceberg supports REST, SQL, Hive, Glue, and DynamoDB catalogs. |
+| What does a rollback do? | It moves `main` back to an earlier snapshot. The snapshot log records the move and the parent chain does not change, so time travel by timestamp returns what readers got at that time. |
 | Can two writers commit at the same time? | Yes. One swap wins; the other writer finds that its base is no longer current and retries on the new version. |
+| Which catalogs does PyIceberg support? | REST, SQL, Hive, Glue, and DynamoDB. |
 | Does Iceberg version models? | No. It versions tables; the run log links a model to the tag of the table it was trained on. |
