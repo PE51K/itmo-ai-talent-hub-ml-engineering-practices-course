@@ -1,0 +1,20 @@
+[project]
+name = "wine-quality"
+version = "0.1.0"
+description = "Regression of UCI Wine Quality scores, the homework project of the ML engineering practices course"
+requires-python = ">=3.14"
+dependencies = [
+    "pandas>=3.1.1",
+    "scikit-learn>=1.9.1",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "PTH"]

@@ -1,0 +1,25 @@
+{
+  "params": {
+    "test_size": 0.2,
+    "seed": 42,
+    "alpha": 1.0
+  },
+  "n_train": 5197,
+  "n_test": 1300,
+  "test": {
+    "rmse": 0.7357,
+    "mae": 0.5644,
+    "r2": 0.2672
+  },
+  "test_train_mean": {
+    "rmse": 0.8596,
+    "mae": 0.6691,
+    "r2": -0.0005
+  },
+  "env": {
+    "python": "3.14.3",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.9.1",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O"
+  }
+}
