@@ -1,0 +1,32 @@
+schema: '2.0'
+stages:
+  get_data:
+    cmd: uv run python -m src.get_data
+    deps:
+    - path: src/get_data.py
+      hash: md5
+      md5: 3a0e86b89bdfb275399c6bbb4144b4e4
+      size: 1551
+    outs:
+    - path: data/raw
+      hash: md5
+      md5: f915efbc9aa1fc14335fbdbf859a890a.dir
+      size: 348625
+      nfiles: 2
+  prepare:
+    cmd: uv run python -m src.prepare
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: f915efbc9aa1fc14335fbdbf859a890a.dir
+      size: 348625
+      nfiles: 2
+    - path: src/prepare.py
+      hash: md5
+      md5: 698588e5adfd7ad0abbb03f5108a8d4b
+      size: 569
+    outs:
+    - path: data/prepared/wine.csv
+      hash: md5
+      md5: 861bfc2543c54dbfe2d2491e6cf4d3c9
+      size: 392242

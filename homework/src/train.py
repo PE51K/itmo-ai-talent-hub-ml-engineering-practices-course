@@ -1,4 +1,4 @@
-"""Fit ridge regression of wine quality on data/raw/ and save the model and test metrics."""
+"""Fit ridge regression of wine quality on data/prepared/ and save the model and test metrics."""
 
 import json
 import pickle
@@ -14,18 +14,13 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.get_data import RAW
+from src.prepare import PREPARED
 
 ARTIFACTS = Path("artifacts")
 TARGET = "quality"
 TEST_SIZE = 0.2
 SEED = 42
 ALPHA = 1.0
-
-
-def load():
-    frames = [pd.read_csv(p, sep=";").assign(is_red=int(c == "red")) for c, p in RAW.items()]
-    return pd.concat(frames, ignore_index=True)
 
 
 def scores(y_true, y_pred):
@@ -37,7 +32,7 @@ def scores(y_true, y_pred):
 
 
 def main():
-    data = load()
+    data = pd.read_csv(PREPARED)
     x_train, x_test, y_train, y_test = train_test_split(
         data.drop(columns=TARGET), data[TARGET], test_size=TEST_SIZE, random_state=SEED
     )

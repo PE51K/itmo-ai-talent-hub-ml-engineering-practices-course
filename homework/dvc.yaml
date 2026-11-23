@@ -1,0 +1,14 @@
+stages:
+  get_data:
+    cmd: uv run python -m src.get_data
+    deps:
+      - src/get_data.py
+    outs:
+      - data/raw
+  prepare:
+    cmd: uv run python -m src.prepare
+    deps:
+      - src/prepare.py
+      - data/raw
+    outs:
+      - data/prepared/wine.csv
