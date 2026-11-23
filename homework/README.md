@@ -39,9 +39,11 @@ The script keeps `data/raw/winequality-red.csv` and `data/raw/winequality-white.
 ```sh
 uv run pre-commit install         # once: run the hooks on every git commit
 uv run pre-commit run --all-files
+uv run ruff check .               # Ruff alone, without the other hooks
+uv run ruff format --check .
 ```
 
-The hooks trim trailing whitespace, fix missing final newlines, parse YAML and TOML files, reject files over 500 KB, and run `ruff check` and `ruff format` with the rules in `pyproject.toml`. The line `files: ^homework/` in the config limits them to this folder, because pre-commit runs from the repository root. `pre-commit run --all-files` checks only files tracked by git, so a new file needs `git add` first.
+The hooks trim trailing whitespace, fix missing final newlines, parse YAML and TOML files, reject files over 500 KB, and run `ruff check` and `ruff format` with the rules in `pyproject.toml`. Ruff is a dev dependency, so the hooks and `uv run ruff` use the one version in `uv.lock`. The line `files: ^homework/` in the config limits them to this folder, because pre-commit runs from the repository root. `pre-commit run --all-files` checks only files tracked by git, so a new file needs `git add` first.
 
 ## Train the model
 

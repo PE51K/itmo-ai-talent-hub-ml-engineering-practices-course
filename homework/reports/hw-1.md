@@ -1,6 +1,6 @@
 # HW1: three commands install the project, download the data, and train the model
 
-On a folder without `.venv/`, `data/`, and `artifacts/`, `uv sync --locked`, `uv run python -m src.get_data`, and `uv run python -m src.train` install 21 locked packages, download the 6497 wines of [UCI Wine Quality](https://archive.ics.uci.edu/dataset/186/wine+quality) (CC BY 4.0), and train ridge regression of the quality score. The run used macOS 27.2.1 on Apple silicon, Python 3.14.3, pandas 3.1.1, and scikit-learn 1.9.1; the [README](../README.md) explains each command.
+On a folder without `.venv/`, `data/`, and `artifacts/`, `uv sync --locked`, `uv run python -m src.get_data`, and `uv run python -m src.train` install 22 locked packages, download the 6497 wines of [UCI Wine Quality](https://archive.ics.uci.edu/dataset/186/wine+quality) (CC BY 4.0), and train ridge regression of the quality score. The run used macOS 27.2.1 on Apple silicon, Python 3.14.3, pandas 3.1.1, and scikit-learn 1.9.1; the [README](../README.md) explains each command.
 
 ## Each requirement has a file or a command
 
@@ -27,7 +27,7 @@ The raw files have 1177 rows that repeat an earlier row, and the split keeps the
 
 ## A run from a clean folder passes every step
 
-The images show the terminal output of each command, captured on 21.11.2026 and rendered as PNG. `uv sync --locked` created `.venv/` from `uv.lock`, and `src.get_data` downloaded both files and matched their SHA-256:
+The images show the colored output of each command, recorded through a pseudo-terminal on 23.11.2026 and rendered as PNG. `uv sync --locked` created `.venv/` from `uv.lock`, and `src.get_data` downloaded both files and matched their SHA-256:
 
 ![uv sync and data download](images/hw-1-get-data.png)
 
