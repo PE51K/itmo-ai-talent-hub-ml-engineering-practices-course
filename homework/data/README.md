@@ -22,7 +22,7 @@ Each wine has 11 physicochemical measurements, the features, and the target `qua
 |---|---|---|---|
 | `raw/winequality-red.csv` | `get_data` | Semicolon-separated, header, 12 columns | 1599 |
 | `raw/winequality-white.csv` | `get_data` | Semicolon-separated, header, 12 columns | 4898 |
-| `prepared/wine.csv` | `prepare` | Comma-separated, header, 13 columns in the order of the table above | 5320 |
+| `prepared/wine.csv` | `prepare` | Comma-separated, header, 13 columns in the order of the column table | 5320 |
 
 `prepared/wine.csv` has the red wines first, then the white ones, in the order of the raw files. The raw files have 240 (red) and 937 (white) rows that repeat an earlier row of the same file, and the stage `prepare` drops these 1177 rows.
 
