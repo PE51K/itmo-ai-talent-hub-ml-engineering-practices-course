@@ -23,10 +23,10 @@ stages:
       nfiles: 2
     - path: src/prepare.py
       hash: md5
-      md5: 698588e5adfd7ad0abbb03f5108a8d4b
-      size: 569
+      md5: 5ce09b43d65d920b538ad64fd249ede0
+      size: 734
     outs:
     - path: data/prepared/wine.csv
       hash: md5
-      md5: 861bfc2543c54dbfe2d2491e6cf4d3c9
-      size: 392242
+      md5: eaad720e2e58598b17903e87a60df7bc
+      size: 321033

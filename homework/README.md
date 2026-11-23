@@ -1,6 +1,6 @@
 # Wine quality regression
 
-The project predicts the quality score of Portuguese Vinho Verde wines from 11 physicochemical measurements and the wine color; homeworks 1-6 of the course develop it on this one dataset, [UCI Wine Quality](data/README.md) (CC BY 4.0). The current model is ridge regression (scikit-learn `Ridge`, alpha 1.0, after `StandardScaler`); [`reports/hw-1.md`](reports/hw-1.md) compares its test errors with predicting the training mean.
+The project predicts the quality score of Portuguese Vinho Verde wines from 11 physicochemical measurements and the wine color; homeworks 1-6 of the course develop it on this one dataset, [UCI Wine Quality](data/README.md) (CC BY 4.0). The current model is ridge regression (scikit-learn `Ridge`, alpha 1.0, after `StandardScaler`); [`artifacts/metrics.json`](artifacts/metrics.json) has its test errors next to those of predicting the training mean.
 
 | Path | Content |
 |---|---|
@@ -42,6 +42,19 @@ The default remote `storage` in `.dvc/config` is the local folder `/var/tmp/dvc-
 ```sh
 uv run dvc remote modify --local storage url /path/to/remote
 ```
+
+## Switch between data versions
+
+The git tags `data-v1` and `data-v2` mark two versions of `data/prepared/wine.csv`; [`data/README.md`](data/README.md#version-data-v2-drops-the-1177-repeated-rows-that-data-v1-keeps) lists how they differ. `git checkout` switches `dvc.yaml`, `dvc.lock`, and the code, and `dvc checkout` replaces the files in `data/` with the ones that `dvc.lock` lists:
+
+```sh
+git checkout data-v1
+uv run dvc checkout   # from the cache; `uv run dvc pull` if the cache lacks the files
+git checkout -        # back to the branch
+uv run dvc checkout
+```
+
+Without the cache and the remote, `uv run dvc repro` at a tag rebuilds that tag's version from the UCI archive.
 
 ## Check the code
 

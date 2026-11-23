@@ -15,7 +15,7 @@ On a folder without `.venv/`, `data/`, and `artifacts/`, `uv sync --locked`, `uv
 
 ## Ridge regression lowers the test RMSE from 0.860 to 0.736
 
-The model is `StandardScaler` followed by `Ridge(alpha=1.0)` on the 11 physicochemical measurements and an `is_red` column. It was fit on 5197 wines and evaluated on 1300 held-out wines, one random split with seed 42. The comparison is the mean quality of the training wines, predicted for every test wine. Root mean squared error (RMSE) and mean absolute error are in quality points; R² is the share of the test variance of `quality` that the predictions explain. The numbers come from [`artifacts/metrics.json`](../artifacts/metrics.json).
+The model is `StandardScaler` followed by `Ridge(alpha=1.0)` on the 11 physicochemical measurements and an `is_red` column. It was fit on 5197 wines and evaluated on 1300 held-out wines, one random split with seed 42. The comparison is the mean quality of the training wines, predicted for every test wine. Root mean squared error (RMSE) and mean absolute error are in quality points; R² is the share of the test variance of `quality` that the predictions explain. The numbers come from [`artifacts/metrics.json` at the tag `hw-1`](https://github.com/PE51K/itmo-ai-talent-hub-ml-engineering-practices-course/blob/hw-1/homework/artifacts/metrics.json).
 
 | Test metric | Ridge | Training mean |
 |---|---|---|

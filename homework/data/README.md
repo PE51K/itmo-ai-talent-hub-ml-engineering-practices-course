@@ -22,6 +22,16 @@ Each wine has 11 physicochemical measurements, the features, and the target `qua
 |---|---|---|---|
 | `raw/winequality-red.csv` | `get_data` | Semicolon-separated, header, 12 columns | 1599 |
 | `raw/winequality-white.csv` | `get_data` | Semicolon-separated, header, 12 columns | 4898 |
-| `prepared/wine.csv` | `prepare` | Comma-separated, header, 13 columns in the order of the table above | 6497 |
+| `prepared/wine.csv` | `prepare` | Comma-separated, header, 13 columns in the order of the table above | 5320 |
 
-`prepared/wine.csv` has the red wines first, then the white ones, in the order of the raw files. The raw files have 240 (red) and 937 (white) rows that repeat an earlier row of the same file, and `prepared/wine.csv` keeps them.
+`prepared/wine.csv` has the red wines first, then the white ones, in the order of the raw files. The raw files have 240 (red) and 937 (white) rows that repeat an earlier row of the same file, and the stage `prepare` drops these 1177 rows.
+
+## Version data-v2 drops the 1177 repeated rows that data-v1 keeps
+
+Two git tags mark two versions of `prepared/wine.csv`. Both build it from the same `raw/`, with the MD5 `f915efbc9aa1fc14335fbdbf859a890a.dir` in `dvc.lock`; the [homework README](../README.md#switch-between-data-versions) has the commands that restore each version.
+
+| | `data-v1` | `data-v2` |
+|---|---|---|
+| `src/prepare.py` | Joins the raw files | Joins the raw files and drops repeated rows |
+| Rows of `prepared/wine.csv` | 6497 | 5320 |
+| MD5 of `prepared/wine.csv` in `dvc.lock` | `861bfc2543c54dbfe2d2491e6cf4d3c9` | `eaad720e2e58598b17903e87a60df7bc` |

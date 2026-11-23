@@ -12,9 +12,12 @@ PREPARED = Path("data/prepared/wine.csv")
 def main():
     frames = [pd.read_csv(p, sep=";").assign(is_red=int(c == "red")) for c, p in RAW.items()]
     data = pd.concat(frames, ignore_index=True)
+    # A repeated row can land in both the training and the test split of src.train.
+    duplicated = data.duplicated()
+    data = data[~duplicated]
     PREPARED.parent.mkdir(parents=True, exist_ok=True)
     data.to_csv(PREPARED, index=False)
-    print(f"{PREPARED}: {len(data)} rows, {data.shape[1]} columns")
+    print(f"{PREPARED}: {len(data)} rows, {duplicated.sum()} repeated rows dropped")
 
 
 if __name__ == "__main__":
