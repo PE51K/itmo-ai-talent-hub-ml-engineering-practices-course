@@ -2,14 +2,16 @@
   "params": {
     "test_size": 0.2,
     "seed": 42,
-    "alpha": 1.0
+    "run": "random-forest",
+    "model": "random_forest",
+    "n_estimators": 100
   },
   "n_train": 4256,
   "n_test": 1064,
   "test": {
-    "rmse": 0.7208,
-    "mae": 0.5602,
-    "r2": 0.309
+    "rmse": 0.6648,
+    "mae": 0.5087,
+    "r2": 0.4122
   },
   "test_train_mean": {
     "rmse": 0.8676,

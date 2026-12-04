@@ -4,3 +4,5 @@ seminar_iceberg/lab/warehouse/
 __pycache__/
 .ruff_cache/
 homework/artifacts/model.pkl
+homework/mlflow.db
+homework/mlruns/

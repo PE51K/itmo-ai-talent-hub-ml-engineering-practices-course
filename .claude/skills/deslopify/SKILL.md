@@ -37,7 +37,7 @@ git grep -n -E "except Exception|except:" -- '*.py'
 2. Do not change meaning, numbers, results, or behavior. In code, a fix is behavior-preserving: removing a comment, flattening nesting, merging duplicated blocks into a loop, deleting a check that cannot fire. When a fix would change behavior (an always-false check that hides a bug, an ignored exception), do not apply it; list it for the user.
 3. Do not add content to make a sentence specific when the fact is not in the repository. Flag it for the user instead ("README.md:40, the speed-up has no hardware").
 4. Keep the diff to the violations; do not reformat or restyle untouched lines.
-5. Run what exists after the edits: for code in `homework/`, `uv run pre-commit run --all-files`, `uv run dvc repro`, and `uv run python -m src.train` in that folder; for other code, `uv run python <script> --help` or the project's smoke mode; for slides, `latexmk -xelatex slides.tex` in their folder. A fix must not break an import, a name, or the build.
+5. Run what exists after the edits: for code in `homework/`, `uv run pre-commit run --all-files`, `uv run dvc repro`, `uv run python -m src.experiments`, and `uv run python -m src.train` in that folder; for other code, `uv run python <script> --help` or the project's smoke mode; for slides, `latexmk -xelatex slides.tex` in their folder. A fix must not break an import, a name, or the build.
 
 ## Report
 

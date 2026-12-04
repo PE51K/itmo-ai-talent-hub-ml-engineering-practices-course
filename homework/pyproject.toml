@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Regression of UCI Wine Quality scores, the homework project of the ML engineering practices course"
 requires-python = ">=3.14"
 dependencies = [
+    "mlflow>=3.18.0",
     "pandas>=3.1.1",
     "scikit-learn>=1.9.1",
 ]
