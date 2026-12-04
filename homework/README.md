@@ -83,12 +83,12 @@ uv run python -m src.experiments   # train and log the three runs
 uv run mlflow ui --port 8080       # open http://127.0.0.1:8080
 ```
 
-`src.experiments` trains each model of `MODELS` in `src/train.py` on the split of `src.train` and logs it as one run of the MLflow experiment `wine-quality`: the baseline `baseline` (the ridge regression of HW1), `ridge-degree-2` (the same ridge on the features, their squares, and their pairwise products), and `random-forest`. Each run computes 5-fold cross-validation on the training rows (folds with seed 42, the same for every run) and then fits the model on all training rows. It logs:
+`src.experiments` trains each model of `MODELS` in `src/train.py` on the split of `src.train` and logs it as one run of the MLflow experiment `wine-quality`: `baseline` (the ridge regression of HW1), `ridge-degree-2` (the same ridge regression on the features, their squares, and their pairwise products), and `random-forest`. Each run computes 5-fold cross-validation on the training rows (folds with seed 42, the same for every run) and then fits the model on all training rows. It logs:
 
 | Kind | Content |
 |---|---|
 | Parameters | The split (`test_size`, `seed`, `n_train`, `n_test`, `cv_folds`) and the model parameters from `MODELS` |
-| Metrics | `cv_rmse_mean`, `cv_rmse_std`, and `cv_max_error` over the folds; `cv_rmse_fold` and `cv_max_error_fold` with the fold as the step; `test_rmse`, `test_mae`, `test_r2`; `fit_seconds` of the final fit |
+| Metrics | `cv_rmse_mean` and `cv_rmse_std` over the folds, `cv_max_error` (the largest absolute error on any fold); `cv_rmse_fold` and `cv_max_error_fold` with the fold as the step; `test_rmse`, `test_mae`, `test_r2`; `fit_seconds` of the final fit |
 | Tags | `data_version` (the `data-v*` tag whose `dvc.lock` lists the MD5 of `data/prepared/wine.csv`, or `untagged`), `data_md5`, `git_commit`, and `git_dirty` (`true` if `git status` lists changes in this folder) |
 | Dataset | `data/prepared/wine.csv` as the training input, named after `data_version` |
 | Model | The fitted model in the MLflow sklearn format, serialized with skops, with an input example of 5 training rows |
