@@ -3,6 +3,5 @@ seminar_iceberg/lab/warehouse/
 .venv/
 __pycache__/
 .ruff_cache/
-homework/artifacts/model.pkl
 homework/mlflow.db
 homework/mlruns/

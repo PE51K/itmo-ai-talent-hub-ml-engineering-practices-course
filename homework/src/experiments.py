@@ -1,4 +1,4 @@
-"""Train each model of src.train.MODELS on one split and log it as an MLflow run."""
+"""Train each model of the experiments section of params.yaml on one split, log it to MLflow."""
 
 import hashlib
 import json
@@ -10,8 +10,9 @@ import mlflow
 import pandas as pd
 from sklearn.model_selection import KFold, cross_validate
 
+from src.evaluate import scores
 from src.prepare import PREPARED
-from src.train import ARTIFACTS, MODELS, SEED, TARGET, TEST_SIZE, build, environment, scores, split
+from src.train import ARTIFACTS, PARAMS, SEED, TARGET, TEST_SIZE, build, environment, split
 
 EXPERIMENT = "wine-quality"
 FOLDS = 5
@@ -57,7 +58,7 @@ def main():
 
     mlflow.set_experiment(EXPERIMENT)
     runs = {}
-    for name, params in MODELS.items():
+    for name, params in PARAMS["experiments"].items():
         with mlflow.start_run(run_name=name) as run:
             model = build(params)
             cv = cross_validate(model, x_train, y_train, cv=folds, scoring=CV_SCORING)

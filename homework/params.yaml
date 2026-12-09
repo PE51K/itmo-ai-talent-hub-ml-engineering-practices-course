@@ -1,0 +1,22 @@
+# src.train reads this file; dvc.yaml lists the sections each stage depends on.
+split:
+  test_size: 0.2
+  seed: 42
+# The model of the DVC stage train: the random-forest run of experiments, chosen in reports/hw-3.md.
+# Keys other than model (and degree for ridge) go to the scikit-learn estimator.
+train:
+  model: random_forest
+  n_estimators: 100
+# The runs of src.experiments, compared in reports/hw-3.md.
+experiments:
+  baseline:
+    model: ridge
+    degree: 1
+    alpha: 1.0
+  ridge-degree-2:
+    model: ridge
+    degree: 2
+    alpha: 1.0
+  random-forest:
+    model: random_forest
+    n_estimators: 100

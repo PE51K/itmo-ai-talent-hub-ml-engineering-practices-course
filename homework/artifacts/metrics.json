@@ -1,11 +1,4 @@
 {
-  "params": {
-    "test_size": 0.2,
-    "seed": 42,
-    "run": "random-forest",
-    "model": "random_forest",
-    "n_estimators": 100
-  },
   "n_train": 4256,
   "n_test": 1064,
   "test": {

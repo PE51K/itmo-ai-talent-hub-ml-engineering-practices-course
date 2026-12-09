@@ -1,21 +1,23 @@
 # Wine quality regression
 
-The project predicts the quality score of Portuguese Vinho Verde wines from 11 physicochemical measurements and the wine color; homeworks 1-6 of the course develop it on this one dataset, [UCI Wine Quality](data/README.md) (CC BY 4.0). The current model is a random forest of 100 trees (scikit-learn `RandomForestRegressor`), which had a lower cross-validated error than ridge regression in the MLflow comparison of [HW3](reports/hw-3.md); [`artifacts/metrics.json`](artifacts/metrics.json) has its test errors next to those of predicting the training mean.
+The project predicts the quality score of Portuguese Vinho Verde wines from 11 physicochemical measurements and the wine color; homeworks 1-6 of the course develop it on this one dataset, [UCI Wine Quality](data/README.md) (CC BY 4.0). The current model is a random forest of 100 trees (scikit-learn `RandomForestRegressor`), which had a lower cross-validated error than ridge regression in the MLflow comparison of [HW3](reports/hw-3.md). One DVC pipeline downloads the data, prepares it, trains the model set in [`params.yaml`](params.yaml), and writes its test errors next to those of predicting the training mean into [`artifacts/metrics.json`](artifacts/metrics.json).
 
 | Path | Content |
 |---|---|
 | [`src/get_data.py`](src/get_data.py) | Downloads the dataset into `data/raw/` and checks each file by SHA-256 |
 | [`src/prepare.py`](src/prepare.py) | Joins the two raw files into `data/prepared/wine.csv` |
-| [`src/train.py`](src/train.py) | Defines the compared models and the split, trains the chosen model on `data/prepared/wine.csv`, writes `artifacts/model.pkl` and `artifacts/metrics.json` |
-| [`src/experiments.py`](src/experiments.py) | Trains every model of `src/train.py` on one split, logs each as an MLflow run, writes `artifacts/experiments.json` |
-| [`dvc.yaml`](dvc.yaml), [`dvc.lock`](dvc.lock) | DVC stages `get_data` and `prepare`, and the MD5 hashes of their dependencies and outputs |
+| [`src/train.py`](src/train.py) | Reads `params.yaml`, defines the split and the models, fits the model of the `train` section on the training rows of `data/prepared/wine.csv`, writes `artifacts/model.pkl` |
+| [`src/evaluate.py`](src/evaluate.py) | Scores `artifacts/model.pkl` and the training mean on the test rows, writes `artifacts/metrics.json` |
+| [`src/experiments.py`](src/experiments.py) | Trains every model of the `experiments` section of `params.yaml` on one split, logs each as an MLflow run, writes `artifacts/experiments.json` |
+| [`params.yaml`](params.yaml) | The split, the model of the stage `train`, and the models of `src.experiments` |
+| [`dvc.yaml`](dvc.yaml), [`dvc.lock`](dvc.lock) | DVC stages `get_data`, `prepare`, `train`, and `evaluate`; the MD5 hashes of their dependencies and outputs and the values of their parameters |
 | [`.dvc/config`](.dvc/config) | DVC remote `storage` |
 | [`data/README.md`](data/README.md) | Source, license, columns, and files of the dataset |
 | [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | Dependencies (exact versions in `uv.lock`) and Ruff settings |
 | [`.pre-commit-config.yaml`](.pre-commit-config.yaml) | Whitespace, YAML, TOML, and file size hooks; `ruff check` and `ruff format` |
 | [`reports/`](reports) | Homework reports `hw-N.md` with screenshots in `reports/images/` |
 
-Git does not track the data files, `artifacts/model.pkl`, and the MLflow store `mlflow.db` and `mlruns/`; DVC recreates the data, `src.train` the model, and `src.experiments` the MLflow runs.
+Git does not track the data files, `artifacts/model.pkl`, and the MLflow store `mlflow.db` and `mlruns/`; DVC recreates the data and the model, and `src.experiments` the MLflow runs.
 
 ## Install the dependencies
 
@@ -27,16 +29,21 @@ uv sync --locked
 
 `--locked` installs the versions in `uv.lock` and fails if `pyproject.toml` no longer matches the lock file. The dependencies include MLflow; the dev dependencies include DVC, pre-commit, and Ruff.
 
-## Build the data with DVC
+## Run the pipeline with DVC
 
 ```sh
-uv run dvc repro   # run the stages whose dependencies changed
-uv run dvc push    # copy the outputs to the remote
-uv run dvc pull    # restore missing outputs from the remote
-uv run dvc status  # compare the outputs with dvc.lock
+uv run dvc repro          # run the stages whose dependencies or parameters changed
+uv run dvc dag            # print the graph of the stages
+uv run dvc status         # compare the dependencies and outputs with dvc.lock
+uv run dvc params diff    # parameters changed since the last commit
+uv run dvc metrics diff   # metrics changed since the last commit
+uv run dvc push           # copy the outputs to the remote
+uv run dvc pull           # restore missing outputs from the remote
 ```
 
-`dvc repro` runs two stages. `get_data` runs `uv run python -m src.get_data`, which downloads the UCI archive and keeps `data/raw/winequality-red.csv` and `data/raw/winequality-white.csv` when their SHA-256 matches the one in `src/get_data.py`; the script also works without DVC. `prepare` runs `uv run python -m src.prepare`, which writes `data/prepared/wine.csv`. DVC deletes the outputs of a stage before it runs, stores the new outputs in the cache `.dvc/cache/`, and writes their MD5 hashes into `dvc.lock`; a stage whose dependencies and outputs match `dvc.lock` is skipped. `uv run dvc dag` prints the order of the stages.
+`dvc repro` runs four stages in a line; each reads the output of the one before. `get_data` runs `uv run python -m src.get_data`, which downloads the UCI archive and keeps `data/raw/winequality-red.csv` and `data/raw/winequality-white.csv` when their SHA-256 matches the one in `src/get_data.py`; the script also works without DVC. `prepare` runs `uv run python -m src.prepare`, which writes `data/prepared/wine.csv`. `train` runs `uv run python -m src.train`, which fits the model of the `train` section of `params.yaml` and writes `artifacts/model.pkl`. `evaluate` runs `uv run python -m src.evaluate`, which scores the model on the test rows and writes `artifacts/metrics.json`. [Set the model in params.yaml](#set-the-model-in-paramsyaml) describes the last two.
+
+DVC deletes the outputs of a stage before it runs, stores the new outputs in the cache `.dvc/cache/`, and writes their MD5 hashes and the values of the stage parameters into `dvc.lock`. A stage whose dependencies, parameters, and outputs match `dvc.lock` is skipped. A stage that ran before with the same dependencies and parameters is not run again either: DVC copies its outputs from the run cache `.dvc/cache/runs/`, which stays on this machine unless `dvc push --run-cache` copies it to the remote. A stage that exits with an error stops `dvc repro`: the stages after it do not run, and `dvc.lock` keeps the entries of the last successful run.
 
 The default remote `storage` in `.dvc/config` is the local folder `/var/tmp/dvc-remote/wine-quality`, outside the clone, so another clone on the same machine pulls from it. On a new machine the remote is empty, and `dvc repro` builds the data from the UCI archive. To use another folder or a cloud bucket, override the URL in `.dvc/config.local`, which git ignores, and keep credentials there as well:
 
@@ -68,13 +75,17 @@ uv run ruff format --check .
 
 The hooks trim trailing whitespace, fix missing final newlines, parse YAML and TOML files, reject files over 500 KB, and run `ruff check` and `ruff format` with the rules in `pyproject.toml`. Ruff is a dev dependency, so the hooks and `uv run ruff` use the one version in `uv.lock`. The line `files: ^homework/` in the config limits them to this folder, because pre-commit runs from the repository root. `pre-commit run --all-files` checks only files tracked by git, so a new file needs `git add` first.
 
-## Train the model
+## Set the model in params.yaml
+
+[`params.yaml`](params.yaml) has three sections. `split` holds `test_size` and `seed`, which `src/train.py` uses to hold out the test rows for `train`, `evaluate`, and `src.experiments`. `train` describes the model of the stage `train`, and `experiments` the models that `src.experiments` compares. In a model, `model` picks `random_forest` (`RandomForestRegressor` with `random_state` set to the split seed and `n_jobs=-1`) or `ridge` (`PolynomialFeatures` of degree `degree`, `StandardScaler`, and `Ridge`); the other keys go to `RandomForestRegressor` or `Ridge` as keyword arguments, and another value of `model` stops `src.train` with an error. The stage `train` depends on `split` and `train`, `evaluate` on `split`, so a change in `experiments` reruns neither:
 
 ```sh
-uv run python -m src.train
+uv run dvc repro                  # after editing params.yaml
+uv run python -m src.train        # the same steps without DVC
+uv run python -m src.evaluate
 ```
 
-The script reads `data/prepared/wine.csv`, holds out 20% of the rows (seed 42) for testing, fits the model `CHOSEN` of `MODELS` on the rest, and writes `artifacts/model.pkl` (the fitted scikit-learn model, loaded with `pickle.load`) and `artifacts/metrics.json`. The metrics file has the parameters, the split sizes, root mean squared error, mean absolute error, and R² on the test split for the model and for the training mean, and the Python, pandas, scikit-learn, and platform versions of the run.
+`artifacts/model.pkl` is the fitted scikit-learn model, loaded with `pickle.load`. `artifacts/metrics.json` has the split sizes, root mean squared error, mean absolute error, and R² on the test rows for the model and for the training mean, and the Python, pandas, scikit-learn, and platform versions of the run.
 
 ## Compare models in MLflow
 
@@ -83,11 +94,11 @@ uv run python -m src.experiments   # train and log the three runs
 uv run mlflow ui --port 8080       # open http://127.0.0.1:8080
 ```
 
-`src.experiments` trains each model of `MODELS` in `src/train.py` on the split of `src.train` and logs it as one run of the MLflow experiment `wine-quality`: `baseline` (the ridge regression of HW1), `ridge-degree-2` (the same ridge regression on the features, their squares, and their pairwise products), and `random-forest`. Each run computes 5-fold cross-validation on the training rows (folds with seed 42, the same for every run) and then fits the model on all training rows. It logs:
+`src.experiments` trains each model of the `experiments` section of `params.yaml` on the split of `src.train` and logs it as one run of the MLflow experiment `wine-quality`: `baseline` (the ridge regression of HW1), `ridge-degree-2` (the same ridge regression on the features, their squares, and their pairwise products), and `random-forest`. Each run computes 5-fold cross-validation on the training rows (folds with seed 42, the same for every run) and then fits the model on all training rows. It logs:
 
 | Kind | Content |
 |---|---|
-| Parameters | The split (`test_size`, `seed`, `n_train`, `n_test`, `cv_folds`) and the model parameters from `MODELS` |
+| Parameters | The split (`test_size`, `seed`, `n_train`, `n_test`, `cv_folds`) and the model parameters from `params.yaml` |
 | Metrics | `cv_rmse_mean` and `cv_rmse_std` over the folds, `cv_max_error` (the largest absolute error on any fold); `cv_rmse_fold` and `cv_max_error_fold` with the fold as the step; `test_rmse`, `test_mae`, `test_r2`; `fit_seconds` of the final fit |
 | Tags | `data_version` (the `data-v*` tag whose `dvc.lock` lists the MD5 of `data/prepared/wine.csv`, or `untagged`), `data_md5`, `git_commit`, and `git_dirty` (`true` if `git status` lists changes in this folder) |
 | Dataset | `data/prepared/wine.csv` as the training input, named after `data_version` |

@@ -30,3 +30,56 @@ stages:
       hash: md5
       md5: eaad720e2e58598b17903e87a60df7bc
       size: 321033
+  train:
+    cmd: uv run python -m src.train
+    deps:
+    - path: data/prepared/wine.csv
+      hash: md5
+      md5: eaad720e2e58598b17903e87a60df7bc
+      size: 321033
+    - path: src/train.py
+      hash: md5
+      md5: e147316d04c0fdbb07e2a32d02db4a5c
+      size: 1901
+    params:
+      params.yaml:
+        split:
+          test_size: 0.2
+          seed: 42
+        train:
+          model: random_forest
+          n_estimators: 100
+    outs:
+    - path: artifacts/model.pkl
+      hash: md5
+      md5: c4be03026e9b744ff6472ece892496b7
+      size: 13235158
+  evaluate:
+    cmd: uv run python -m src.evaluate
+    deps:
+    - path: artifacts/model.pkl
+      hash: md5
+      md5: c4be03026e9b744ff6472ece892496b7
+      size: 13235158
+    - path: data/prepared/wine.csv
+      hash: md5
+      md5: eaad720e2e58598b17903e87a60df7bc
+      size: 321033
+    - path: src/evaluate.py
+      hash: md5
+      md5: 6686120227b05cfa0c7030bd78f00812
+      size: 1322
+    - path: src/train.py
+      hash: md5
+      md5: e147316d04c0fdbb07e2a32d02db4a5c
+      size: 1901
+    params:
+      params.yaml:
+        split:
+          test_size: 0.2
+          seed: 42
+    outs:
+    - path: artifacts/metrics.json
+      hash: md5
+      md5: 17ca6118ef20ceccfc36771296182065
+      size: 344

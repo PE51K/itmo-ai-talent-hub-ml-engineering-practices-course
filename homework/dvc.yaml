@@ -12,3 +12,25 @@ stages:
       - data/raw
     outs:
       - data/prepared/wine.csv
+  train:
+    cmd: uv run python -m src.train
+    deps:
+      - src/train.py
+      - data/prepared/wine.csv
+    params:
+      - split
+      - train
+    outs:
+      - artifacts/model.pkl
+  evaluate:
+    cmd: uv run python -m src.evaluate
+    deps:
+      - src/evaluate.py
+      - src/train.py
+      - data/prepared/wine.csv
+      - artifacts/model.pkl
+    params:
+      - split
+    metrics:
+      - artifacts/metrics.json:
+          cache: false

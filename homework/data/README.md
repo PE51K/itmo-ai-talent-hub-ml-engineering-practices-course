@@ -1,6 +1,6 @@
 # Wine quality data
 
-The DVC pipeline in [`dvc.yaml`](../dvc.yaml) writes two outputs into this folder: `raw/` with the two CSV files of the UCI archive, and `prepared/wine.csv`, the table that `src/train.py` reads. Git tracks this README and the `.gitignore` files that DVC writes; [`dvc.lock`](../dvc.lock) records the MD5 hash of each output, and the DVC cache and remote hold the files. The [homework README](../README.md#build-the-data-with-dvc) has the commands.
+The DVC pipeline in [`dvc.yaml`](../dvc.yaml) writes two outputs into this folder: `raw/` with the two CSV files of the UCI archive, and `prepared/wine.csv`, the table that the stages `train` and `evaluate` read. Git tracks this README and the `.gitignore` files that DVC writes; [`dvc.lock`](../dvc.lock) records the MD5 hash of each output, and the DVC cache and remote hold the files. The [homework README](../README.md#run-the-pipeline-with-dvc) has the commands.
 
 ## Source: UCI Wine Quality, CC BY 4.0
 
