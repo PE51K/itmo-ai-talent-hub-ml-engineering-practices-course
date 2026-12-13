@@ -16,6 +16,7 @@ The project predicts the quality score of Portuguese Vinho Verde wines from 11 p
 | [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | Dependencies (exact versions in `uv.lock`) and Ruff settings |
 | [`.pre-commit-config.yaml`](.pre-commit-config.yaml) | Whitespace, YAML, TOML, and file size hooks; `ruff check` and `ruff format` |
 | [`reports/`](reports) | Homework reports `hw-N.md` with screenshots in `reports/images/` |
+| [`seminar_zenml/`](seminar_zenml/README.md) | A seminar talk on ZenML: the split, training, and scoring of `src/` as a ZenML pipeline, a separate uv project |
 
 Git does not track the data files, `artifacts/model.pkl`, and the MLflow store `mlflow.db` and `mlruns/`; DVC recreates the data and the model, and `src.experiments` the MLflow runs.
 

@@ -6,6 +6,8 @@ Homework and seminar work of the ITMO AI Talent Hub "ML engineering practices" c
 
 `homework/` holds the project that homeworks 1-6 develop on one dataset, UCI Wine Quality: code in `src/`, the DVC pipeline in `dvc.yaml` that downloads and prepares the data and trains and scores the model set in `params.yaml`, the MLflow comparison of models in `src/experiments.py`, the data description in `data/README.md`, run commands in `README.md`, and one report per homework in `reports/hw-N.md`. The course grades the repository at the git tag `hw-N`. Run `uv run pre-commit run --all-files` in `homework/` before a commit that touches it.
 
+`homework/seminar_zenml/` holds a seminar talk on ZenML: a pipeline over the code of `homework/src/` and the talk plan in `notes.md`. It is a separate uv project with its own `uv.lock`, and its commands run from `homework/` with `UV_PROJECT=seminar_zenml`.
+
 The local machine is a Mac without a CUDA GPU. Python projects use uv (`uv sync`, `uv run`).
 
 ## Working rules

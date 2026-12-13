@@ -1,0 +1,12 @@
+[project]
+name = "wine-quality-zenml"
+version = "0.1.0"
+description = "ZenML pipeline over the wine-quality code of the homework, for the seminar talk"
+requires-python = ">=3.14"
+dependencies = [
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "pyyaml>=6.0.4",
+    "scikit-learn>=1.9.1",
+    "zenml[server]>=0.99.0",
+]
