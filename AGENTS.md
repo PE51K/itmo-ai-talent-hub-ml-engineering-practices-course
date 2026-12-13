@@ -4,11 +4,9 @@ Homework and seminar work of the ITMO AI Talent Hub "ML engineering practices" c
 
 ## Repository map
 
-`seminar_iceberg/` holds the seminar pitch "Apache Iceberg: table versions and time travel": the slides in `slides/`, the presenter notes in `notes.md`, the sources in `README.md`, and in `lab/` a Docker Compose setup with SQL files that check the claims of the slides.
-
 `homework/` holds the project that homeworks 1-6 develop on one dataset, UCI Wine Quality: code in `src/`, the DVC pipeline in `dvc.yaml` that downloads and prepares the data and trains and scores the model set in `params.yaml`, the MLflow comparison of models in `src/experiments.py`, the data description in `data/README.md`, run commands in `README.md`, and one report per homework in `reports/hw-N.md`. The course grades the repository at the git tag `hw-N`. Run `uv run pre-commit run --all-files` in `homework/` before a commit that touches it.
 
-The local machine is a Mac without a CUDA GPU. Slides are beamer files built with `latexmk -xelatex`; Python projects use uv (`uv sync`, `uv run`).
+The local machine is a Mac without a CUDA GPU. Python projects use uv (`uv sync`, `uv run`).
 
 ## Working rules
 
