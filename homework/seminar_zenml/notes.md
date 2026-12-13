@@ -6,7 +6,7 @@
 
 In the homework, DVC runs my pipeline and MLflow tracks the experiments, and everything runs on my laptop. To train the same model on a Kubernetes cluster or in Vertex AI, I would rewrite the pipeline for Kubeflow or Airflow and keep two versions of it, one for the laptop and one for the cluster. ZenML keeps one pipeline in Python and moves "where it runs" into a configuration called a stack.
 
-On screen: nothing yet, or `dvc.yaml` for a second as a reminder of the homework.
+On screen: `dvc.yaml`, the laptop version, then [`examples/kubeflow.py`](examples/kubeflow.py), the cluster version for Kubeflow Pipelines. In it, `split`, `build`, and `scores` of `src/` are written again inside the components, because KFP runs each function alone in a container where `src/` is absent, and every output is a file that the next component parses.
 
 ## 1:00-3:00 A pipeline is Python functions, a stack is where they run
 
@@ -55,7 +55,7 @@ uv run python -m seminar_zenml.pipeline --no-cache
 
 ## 8:00-9:00 A cloud stack differs only in the flavors
 
-The stack for AWS is the same three commands as for `docker`, with other flavors: the orchestrator `kubernetes` or `sagemaker`, the artifact store `s3`, the container registry `aws` (ECR), plus `zenml integration install aws kubernetes` for their packages. Credentials go into a service connector, which a component references by name. I did not run this: I have no cluster.
+The stack for AWS in [`examples/stack_kubernetes.sh`](examples/stack_kubernetes.sh) is registered by the same commands as `docker`, with other flavors: the orchestrator `kubernetes`, the artifact store `s3`, the container registry `aws` (ECR), plus `zenml integration install kubernetes s3 aws` for their packages. Credentials go into a service connector, which each component references by name. The pods report to the ZenML server, so this stack needs a deployed server: with `zenml login --local`, ZenML refuses to run it. I did not run this stack: I have no cluster. The comparison of the two stacks is in [`examples/README.md`](examples/README.md).
 
 ## 9:00-10:00 What I liked and what got in the way
 

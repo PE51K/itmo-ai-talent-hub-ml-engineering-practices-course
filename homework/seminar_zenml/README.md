@@ -7,6 +7,7 @@
 | [`pipeline.py`](pipeline.py) | Steps `split_data`, `train_model`, and `evaluate_model`, the pipeline `wine_quality`, and its command line |
 | [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | ZenML with the local server, pandas, PyArrow, scikit-learn, and PyYAML; the Docker image installs the versions of `uv.lock` |
 | [`notes.md`](notes.md) | What to say and show in the talk, minute by minute |
+| [`examples/`](examples/README.md) | ZenML from the start: its abstractions, the Kubeflow version of the pipeline without ZenML, and a local and a Kubernetes stack for `pipeline.py` |
 
 ## Data, parameters, and cache
 
