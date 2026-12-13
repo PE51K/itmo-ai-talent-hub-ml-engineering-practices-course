@@ -1,6 +1,6 @@
 # Talk plan: ZenML, a portable MLOps stack
 
-10 minutes: 3 of theory, 6 of demo, 1 of conclusions, then questions. Before the talk I run "Set up before the talk" from [README.md](README.md), where the image build took 91 s; on a Mac that is set up already, `uv run zenml login --local` and `docker start zenml-registry` are enough. Then I open three windows: `pipeline.py` in the editor, a terminal in `homework/` with the four `export` lines, and the dashboard at http://127.0.0.1:8237.
+10 minutes: 3 of theory, 6 of demo, 1 of conclusions. Open before the talk: `pipeline.py` in the editor, a terminal in `homework/`, and the dashboard at http://127.0.0.1:8237; the setup is in [README.md](README.md).
 
 ## 0:00-1:00 The homework pipeline runs only on my laptop
 
@@ -26,13 +26,13 @@ uv run python -m seminar_zenml.pipeline
 
 In the terminal: `Using stack: default`, then `Step split_data has started` and `has finished` for each of the 3 steps, and the run took 1.2-2.6 s in my tries. One more line is a warning that the stack does not use the Docker settings: right, the local orchestrator ignores them.
 
-In the dashboard, Runs: the new run `random-forest_<date>_<time>` (the time is in UTC), column Stack `default`. On its page, the header says Stack `default`, Orchestrator `local`, and the graph (tab DAG) goes from the input `data` through `split_data` to `x_train`, `x_test`, `y_train`, `y_test`, then `train_model`, `model`, `evaluate_model`, `metrics`. A click on `evaluate_model`, tab Metadata: mae 0.5087, r2 0.4122, rmse 0.6648 on the 1064 test rows, the same as `artifacts/metrics.json` from DVC.
+In the dashboard, Runs: the new run `random-forest_<date>_<time>`, column Stack `default`. On its page, the header says Stack `default`, Orchestrator `local`, and the graph (tab DAG) goes from the input `data` through `split_data` to `x_train`, `x_test`, `y_train`, `y_test`, then `train_model`, `model`, `evaluate_model`, `metrics`. A click on `evaluate_model`, tab Metadata: mae 0.5087, r2 0.4122, rmse 0.6648 on the 1064 test rows, the same as `artifacts/metrics.json` from DVC.
 
 ```sh
 uv run zenml artifact version list --artifact wine
 ```
 
-The input `data` is the artifact `wine`, and its version is `eaad720e2e58598b17903e87a60df7bc`, the MD5 of `data/prepared/wine.csv` in `dvc.lock`: DVC versions the data, ZenML takes them from there. The Artifacts page of the dashboard only advertises ZenML Pro, so I show the artifact in the terminal.
+The input `data` is the artifact `wine`, and its version is `eaad720e2e58598b17903e87a60df7bc`, the MD5 of `data/prepared/wine.csv` in `dvc.lock`: DVC versions the data, ZenML takes them from there.
 
 ```sh
 uv run python -m seminar_zenml.pipeline
@@ -70,10 +70,3 @@ What got in the way, all on this project:
 - `save_artifact` outside a step stored the DataFrame with cloudpickle until I passed the pandas materializer.
 
 DVC stays for the data versions, and MLflow could be attached to the stack as an experiment tracker; I did not show that.
-
-## Questions I expect
-
-- Is ZenML an orchestrator like Airflow? No: it hands the pipeline to the orchestrator of the stack, and Airflow and Kubeflow are two of its orchestrator flavors.
-- Is it free? The `zenml` package is open source under Apache 2.0. The dashboard advertises ZenML Pro: a managed server, single sign-on and roles, and the artifact pages that the open-source dashboard lacks.
-- Where is everything stored? The artifacts are files in the artifact store, here under `~/Library/Application Support/zenml/local_stores/`; runs and stacks are in the database of the server, locally SQLite, and the docs recommend MySQL for a production server.
-- How is it different from a DVC pipeline? A DVC stage is a shell command with files as dependencies and runs where `dvc repro` runs; a ZenML step is a Python function with artifacts as inputs and runs on the orchestrator of the active stack.
