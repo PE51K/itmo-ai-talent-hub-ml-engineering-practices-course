@@ -24,9 +24,9 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml stack set default
-uv run zenml stack list
-uv run python -m seminar_zenml.pipeline
+uv run zenml stack set default            # makes default the active stack
+uv run zenml stack list                   # every stack; the active one is marked with a dot
+uv run python -m seminar_zenml.pipeline   # without --model, the random forest of params.yaml
 ```
 
 In the terminal: `Using stack: default`, then `Step split_data has started` and `has finished` for each of the 3 steps, and the run took 1.2-2.6 s in my tries. One more line is a warning that the stack does not use the Docker settings: right, the local orchestrator ignores them.
@@ -39,7 +39,7 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml artifact version list --artifact wine
+uv run zenml artifact version list --artifact wine   # --artifact: only the versions of the artifact wine
 ```
 
 The input `data` is the artifact `wine`, and its version is `eaad720e2e58598b17903e87a60df7bc`, the MD5 of `data/prepared/wine.csv` in `dvc.lock`: DVC versions the data, ZenML takes them from there.
@@ -51,7 +51,7 @@ export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
 uv run python -m seminar_zenml.pipeline
-uv run python -m seminar_zenml.pipeline --model ridge-degree-2
+uv run python -m seminar_zenml.pipeline --model ridge-degree-2   # --model: a model of the experiments section of params.yaml
 ```
 
 The first command prints `Using cached version of step` 3 times and `All steps of the pipeline run were cached`. The second takes `split_data` from the cache and runs only `train_model` and `evaluate_model`; its rmse is 0.6943, worse than the random forest and the same as in `artifacts/experiments.json` from MLflow. In the graph of this run, `split_data` has a different icon than the steps that ran. ZenML builds the cache key from the step code, its parameters, its input artifacts, and the artifact store; DVC compares file hashes in `dvc.lock`.
@@ -64,9 +64,9 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml stack describe docker
+uv run zenml stack describe docker                   # the components of the stack docker
 uv run zenml stack set docker
-uv run python -m seminar_zenml.pipeline --no-cache
+uv run python -m seminar_zenml.pipeline --no-cache   # --no-cache: every step runs, without the cache of the local runs
 ```
 
 `stack describe` shows 3 components: the orchestrator `docker` (flavor `local_docker`), the artifact store `default`, the container registry `registry` at `localhost:5001`. The run took 26 s, and while it runs I explain the log: `Reusing existing build` (the image was built before the talk on top of `zenmldocker/zenml:0.99.0-py3.14`, with the packages of `uv.lock`), `Uploading code` (2.22 MiB of `homework/` go into the artifact store as an archive), and `Running step split_data in Docker` for each step: the container downloads the code and reads its inputs from the same artifact store.

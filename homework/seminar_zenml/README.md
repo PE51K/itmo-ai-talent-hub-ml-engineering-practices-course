@@ -26,17 +26,25 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES   # zenml login --local refuses t
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock   # colima only: ZenML ignores the docker context
 export ZENML_ANALYTICS_OPT_IN=false              # ZenML sends no usage events
 
-uv sync --locked
-uv run zenml init
-uv run zenml login --local                       # server and dashboard at http://127.0.0.1:8237
+uv sync --locked                                 # --locked: fails instead of changing uv.lock
+uv run zenml init                                # creates .zen/, which keeps the active stack of homework/
+uv run zenml login --local                       # --local: starts a local server, with the dashboard at http://127.0.0.1:8237
+# -d: in the background; --name: the name for docker start and docker rm; -p: port 5000 of the
+# registry at 127.0.0.1:5001 of the laptop; registry:3: the image of the Docker registry, version 3
 docker run -d --name zenml-registry -p 127.0.0.1:5001:5000 registry:3
+# docker: the name of the new orchestrator; --flavor=local_docker: a container per step;
+# --run_args: the arguments of docker run for each step, remove deletes the container after the step
 uv run zenml orchestrator register docker --flavor=local_docker --run_args='{"remove": true}'
+# registry: the name of the new component; --flavor=default: any registry by its address; --uri: the address of zenml-registry
 uv run zenml container-registry register registry --flavor=default --uri=localhost:5001
+# docker: the name of the new stack; -o: its orchestrator, -a: its artifact store, -c: its container registry, each by name
 uv run zenml stack register docker -o docker -a default -c registry
-uv run zenml stack set docker
-uv run python -m seminar_zenml.pipeline --no-cache   # builds the image and pushes it to zenml-registry
-uv run zenml pipeline delete wine_quality -y         # deletes this run, so the first run of the talk runs every step
+uv run zenml stack set docker                        # makes docker the active stack of homework/
+uv run python -m seminar_zenml.pipeline --no-cache   # --no-cache: every step runs; builds the image and pushes it to zenml-registry
+uv run zenml pipeline delete wine_quality -y         # -y: no confirmation; deletes this run, so the first run of the talk runs every step
 ```
+
+A component is registered as `zenml <type> register NAME --flavor=FLAVOR`: NAME is the name by which a stack refers to the component, the flavor is its implementation, and the other `--attribute=value` pairs set attributes of the flavor, such as `run_args` and `uri`; `zenml <type> flavor list` lists the flavors of a type. `zenml stack register NAME` puts components together by their names: `-o` the orchestrator, `-a` the artifact store, `-c` the container registry. `-y` skips a confirmation, and `python -m` runs a module with the current folder on the import path, so `pipeline.py` imports `src`.
 
 The orchestrator `docker` deletes each step container after the step ends (`remove`). ZenML reuses a build only when the stack has a container registry: without one, it rebuilt the image at every run, and each run took 85 s. `zenml pipeline build` does not work here, because the pipeline has parameters without defaults; the first run builds the image instead, and the build stays after `zenml pipeline delete`.
 
@@ -48,8 +56,8 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml login --local
-docker start zenml-registry
+uv run zenml login --local    # --local: starts the local server with its data
+docker start zenml-registry   # starts the stopped container by its name
 ```
 
 ## Run on both stacks
@@ -60,13 +68,13 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml stack set default
+uv run zenml stack set default                                   # makes default the active stack
 uv run python -m seminar_zenml.pipeline                          # all 3 steps run
 uv run python -m seminar_zenml.pipeline                          # all 3 steps come from the cache
-uv run python -m seminar_zenml.pipeline --model ridge-degree-2   # split_data comes from the cache
-uv run zenml stack describe docker
+uv run python -m seminar_zenml.pipeline --model ridge-degree-2   # --model: a model of params.yaml; split_data comes from the cache
+uv run zenml stack describe docker                               # the components of the stack docker
 uv run zenml stack set docker
-uv run python -m seminar_zenml.pipeline --no-cache               # each step in its own container
+uv run python -m seminar_zenml.pipeline --no-cache               # --no-cache: every step runs, each in its own container
 ```
 
 The runs took these times on a Mac with Apple M4, with colima at 4 CPUs and 8 GB; the time is the wall time of the command, with the start of uv and ZenML.
@@ -89,7 +97,7 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml clean -y      # stops the server, deletes .zen/ and every ZenML run, artifact, and stack
-docker rm -f zenml-registry
-docker rmi localhost:5001/zenml:wine_quality-orchestrator
+uv run zenml clean -y                                       # -y: no confirmation; stops the server, deletes .zen/ and every ZenML run, artifact, and stack
+docker rm -f zenml-registry                                 # -f: deletes the container even while it runs
+docker rmi localhost:5001/zenml:wine_quality-orchestrator   # deletes the image of the pipeline
 ```

@@ -10,9 +10,12 @@ cd "$(dirname "$0")/../.."
 export UV_PROJECT=seminar_zenml
 export ZENML_ANALYTICS_OPT_IN=false
 
+# laptop: the name of the new orchestrator; --flavor=local: the steps run in this command's process.
 uv run zenml orchestrator register laptop --flavor=local
+# laptop: the name of the new stack; -o: its orchestrator, -a: its artifact store, each by name.
 # The stack takes the store default: deleting a store of its own leaves the artifacts saved in it,
 # wine among them, without their files, and the next run fails with FileNotFoundError.
 uv run zenml stack register laptop -o laptop -a default
+# Makes laptop the active stack of homework/, so the next command runs on it.
 uv run zenml stack set laptop
 uv run python -m seminar_zenml.pipeline

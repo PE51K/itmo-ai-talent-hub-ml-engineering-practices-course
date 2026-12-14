@@ -78,7 +78,8 @@ export ZENML_ANALYTICS_OPT_IN=false
 
 uv run python -m seminar_zenml.examples.inspect_runs   # the last 5 runs, then the steps and outputs of the newest
 bash seminar_zenml/examples/stack_local.sh             # registers the stack laptop, makes it active, runs the pipeline
-uv run --with kfp==2.18.3 python -m seminar_zenml.examples.kubeflow /tmp/wine_quality.yaml   # compiles the KFP version
+# --with: kfp for this command only, outside uv.lock; the argument is the YAML file to write
+uv run --with kfp==2.18.3 python -m seminar_zenml.examples.kubeflow /tmp/wine_quality.yaml
 ```
 
 `stack_local.sh` leaves a run of `wine_quality` and the active stack `laptop`, and a second run of the script fails with `EntityExistsError` on the orchestrator `laptop`; these commands return the state that the talk starts from:
@@ -90,8 +91,8 @@ export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
 uv run zenml stack set default
-uv run zenml pipeline delete wine_quality -y
-uv run zenml stack delete laptop -y
+uv run zenml pipeline delete wine_quality -y   # -y: no confirmation
+uv run zenml stack delete laptop -y            # -y: no confirmation; without -r the components of the stack stay
 uv run zenml orchestrator delete laptop
 ```
 
@@ -107,7 +108,7 @@ export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
 export ZENML_ANALYTICS_OPT_IN=false
 
-uv run zenml login --local
+uv run zenml login --local   # --local: starts a local server in the background and connects to it
 ```
 
 The Runs and Pipelines pages stay empty until the first run, and the Artifacts page in the open-source version only advertises ZenML Pro, so the artifacts are seen through the command line or `inspect_runs.py`.
@@ -130,7 +131,7 @@ export ZENML_ANALYTICS_OPT_IN=false
 
 uv run zenml stack describe                          # the components of the active stack
 uv run zenml pipeline runs list                      # the runs
-uv run zenml artifact version list --artifact wine   # the versions of the data
+uv run zenml artifact version list --artifact wine   # --artifact: the versions of the artifact wine, the data
 uv run zenml orchestrator flavor list                # the orchestrators that a stack can use
 ```
 
