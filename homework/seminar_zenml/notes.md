@@ -19,6 +19,11 @@ On screen, `pipeline.py`: the three steps call `split`, `build`, and `scores` fr
 ## 3:00-5:30 Demo 1: the local stack runs the steps and caches them
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run zenml stack set default
 uv run zenml stack list
 uv run python -m seminar_zenml.pipeline
@@ -29,12 +34,22 @@ In the terminal: `Using stack: default`, then `Step split_data has started` and 
 In the dashboard, Runs: the new run `random-forest_<date>_<time>`, column Stack `default`. On its page, the header says Stack `default`, Orchestrator `local`, and the graph (tab DAG) goes from the input `data` through `split_data` to `x_train`, `x_test`, `y_train`, `y_test`, then `train_model`, `model`, `evaluate_model`, `metrics`. A click on `evaluate_model`, tab Metadata: mae 0.5087, r2 0.4122, rmse 0.6648 on the 1064 test rows, the same as `artifacts/metrics.json` from DVC.
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run zenml artifact version list --artifact wine
 ```
 
 The input `data` is the artifact `wine`, and its version is `eaad720e2e58598b17903e87a60df7bc`, the MD5 of `data/prepared/wine.csv` in `dvc.lock`: DVC versions the data, ZenML takes them from there.
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run python -m seminar_zenml.pipeline
 uv run python -m seminar_zenml.pipeline --model ridge-degree-2
 ```
@@ -44,6 +59,11 @@ The first command prints `Using cached version of step` 3 times and `All steps o
 ## 5:30-8:00 Demo 2: the same code runs in Docker
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run zenml stack describe docker
 uv run zenml stack set docker
 uv run python -m seminar_zenml.pipeline --no-cache

@@ -64,23 +64,53 @@ With kfp 2.18.3, `kubeflow.py` compiled for `random-forest` and `ridge-degree-2`
 
 The server row is a hard requirement: before a run, ZenML raises an error when the stack has a remote orchestrator and the server is local (`Stack.prepare_pipeline_submission` in `zenml/stack/stack.py`), because the pods report each step to the server. A step that needs more memory on the cluster gets `settings={"orchestrator.kubernetes": KubernetesOrchestratorSettings(...)}` in its decorator. ZenML applies settings under a key `<component type>.<flavor>` only on a stack with that flavor; the local stack skips them with the message "Not including stack component settings with key orchestrator.kubernetes", so `pipeline.py` still runs on both stacks.
 
-`stack_local.sh` ran in a separate ZenML config: the run took 1.0 s by the ZenML log, and the whole script 11 s on a Mac with Apple M4. In a separate config with the packages of the integrations `kubernetes`, `s3`, and `aws`, the commands of `stack_kubernetes.sh` that register the orchestrator, the artifact store, the container registry, and the stack ran without errors. At the orchestrator, ZenML warned that a remote component cannot reach the local database. The connector, the image push, and the run need an AWS account; I did not run them.
+`stack_local.sh` ran in a separate ZenML config: the run took 0.97 s by the ZenML log, and the whole script 8.3 s on a Mac with Apple M4. In a separate config with the packages of the integrations `kubernetes`, `s3`, and `aws`, the commands of `stack_kubernetes.sh` that register the orchestrator, the artifact store, the container registry, and the stack ran without errors. At the orchestrator, ZenML warned that a remote component cannot reach the local database. The connector, the image push, and the run need an AWS account; I did not run them.
 
 ## Run the examples
 
-Every command runs from `homework/` with the variables of [`../README.md`](../README.md#set-up-before-the-talk).
+Every command runs from `homework/`. Without `UV_PROJECT=seminar_zenml`, `uv run` uses the environment of `homework/`, which has no ZenML, and the import fails with `ModuleNotFoundError: No module named 'zenml'`; the other variables are explained in [`../README.md`](../README.md#set-up-before-the-talk). The two scripts set the variables and go to `homework/` themselves.
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run python -m seminar_zenml.examples.inspect_runs   # the last 5 runs, then the steps and outputs of the newest
 bash seminar_zenml/examples/stack_local.sh             # registers the stack laptop, makes it active, runs the pipeline
 uv run --with kfp==2.18.3 python -m seminar_zenml.examples.kubeflow /tmp/wine_quality.yaml   # compiles the KFP version
 ```
 
-`stack_local.sh` leaves a run of `wine_quality` and the active stack `laptop`; `uv run zenml stack set default` and `uv run zenml pipeline delete wine_quality -y` return the state that the talk starts from. After a run with `--model ridge-degree-2`, `inspect_runs.py` printed `split_data: cached`, the model as a scikit-learn `Pipeline` of `PolynomialFeatures`, `StandardScaler`, and `Ridge`, and the metrics with RMSE 0.6943.
+`stack_local.sh` leaves a run of `wine_quality` and the active stack `laptop`, and a second run of the script fails with `EntityExistsError` on the orchestrator `laptop`; these commands return the state that the talk starts from:
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml stack set default
+uv run zenml pipeline delete wine_quality -y
+uv run zenml stack delete laptop -y
+uv run zenml orchestrator delete laptop
+```
+
+After a run with `--model ridge-degree-2`, `inspect_runs.py` printed `split_data: cached`, the model as a scikit-learn `Pipeline` of `PolynomialFeatures`, `StandardScaler`, and `Ridge`, and the metrics with RMSE 0.6943.
 
 ## Where to look: dashboard, command line, and docs
 
-The dashboard runs after `uv run zenml login --local`. Its Runs and Pipelines pages stay empty until the first run, and its Artifacts page in the open-source version only advertises ZenML Pro, so the artifacts are seen through the command line or `inspect_runs.py`.
+The local server serves the dashboard; these commands start it:
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml login --local
+```
+
+The Runs and Pipelines pages stay empty until the first run, and the Artifacts page in the open-source version only advertises ZenML Pro, so the artifacts are seen through the command line or `inspect_runs.py`.
 
 | Page | Address | Content |
 |---|---|---|
@@ -90,7 +120,19 @@ The dashboard runs after `uv run zenml login --local`. Its Runs and Pipelines pa
 | Components | http://127.0.0.1:8237/components | Every component with its type and flavor |
 | Connectors | http://127.0.0.1:8237/settings/connectors | Service connectors; none on the laptop |
 
-On the command line, `zenml stack describe` lists the components of the active stack, `zenml pipeline runs list` the runs, `zenml artifact version list --artifact wine` the versions of the data, and `zenml orchestrator flavor list` the orchestrators that a stack can use.
+The same records are on the command line:
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml stack describe                          # the components of the active stack
+uv run zenml pipeline runs list                      # the runs
+uv run zenml artifact version list --artifact wine   # the versions of the data
+uv run zenml orchestrator flavor list                # the orchestrators that a stack can use
+```
 
 | Topic | Docs page |
 |---|---|

@@ -40,11 +40,26 @@ uv run zenml pipeline delete wine_quality -y         # deletes this run, so the 
 
 The orchestrator `docker` deletes each step container after the step ends (`remove`). ZenML reuses a build only when the stack has a container registry: without one, it rebuilt the image at every run, and each run took 85 s. `zenml pipeline build` does not work here, because the pipeline has parameters without defaults; the first run builds the image instead, and the build stays after `zenml pipeline delete`.
 
-On the first visit, the dashboard asks for a name and a work email before it shows the runs. After a restart of the Mac, `uv run zenml login --local` and `docker start zenml-registry` start the server and the registry again with their data.
+On the first visit, the dashboard asks for a name and a work email before it shows the runs. After a restart of the Mac, these commands start the server and the registry again with their data; colima starts at login as a Homebrew service:
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml login --local
+docker start zenml-registry
+```
 
 ## Run on both stacks
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run zenml stack set default
 uv run python -m seminar_zenml.pipeline                          # all 3 steps run
 uv run python -m seminar_zenml.pipeline                          # all 3 steps come from the cache
@@ -69,6 +84,11 @@ On both stacks the random forest has the test errors of [`artifacts/metrics.json
 ## Reset
 
 ```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
 uv run zenml clean -y      # stops the server, deletes .zen/ and every ZenML run, artifact, and stack
 docker rm -f zenml-registry
 docker rmi localhost:5001/zenml:wine_quality-orchestrator

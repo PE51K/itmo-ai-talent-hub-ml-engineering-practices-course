@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # The Kubernetes stack on AWS: each step of seminar_zenml/pipeline.py runs in its own pod of an EKS
 # cluster, the outputs go to an S3 bucket, and the image with the packages of uv.lock goes to ECR.
-# Run from homework/ with UV_PROJECT=seminar_zenml and the AWS CLI logged in to the cluster's account.
+# Needs the AWS CLI logged in to the cluster's account.
 set -euo pipefail
+
+# uv run finds the project seminar_zenml, and src.train finds params.yaml, from homework/.
+cd "$(dirname "$0")/../.."
+export UV_PROJECT=seminar_zenml
+export ZENML_ANALYTICS_OPT_IN=false
+# ZenML builds the image with the local Docker and ignores the docker context of colima.
+export DOCKER_HOST="${DOCKER_HOST:-unix://$HOME/.colima/default/docker.sock}"
 
 : "${ZENML_SERVER:?the URL of a deployed ZenML server that the pods can reach}"
 : "${EKS_CLUSTER:?the name of the EKS cluster}"
