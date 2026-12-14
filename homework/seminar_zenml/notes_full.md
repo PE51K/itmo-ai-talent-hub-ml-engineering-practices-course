@@ -12,9 +12,33 @@ On screen: `dvc.yaml`, the laptop version, then [`examples/kubeflow.py`](example
 
 A step is a Python function with `@step`. ZenML saves each value it returns as an artifact in the artifact store and numbers its versions. A pipeline is a function with `@pipeline`: ZenML builds the graph from which output goes into which input, like Hamilton from the last seminar, only at the level of whole steps.
 
-A stack is a set of components. Two are required: the orchestrator decides where the steps run, and the artifact store keeps their outputs. The others are optional, for example a container registry, an experiment tracker (MLflow, Weights & Biases), a model registry, or a step operator that runs one step on a GPU machine. Each component has flavors: `zenml orchestrator flavor list` in ZenML 0.99.0 shows 19 orchestrators, among them `local`, `local_docker`, `kubernetes`, `kubeflow`, `airflow`, `vertex`, and `sagemaker`; the artifact store can be `local`, `s3`, `gcp`, or `azure`. The ZenML server records runs, artifact versions, and stacks; locally it keeps them in SQLite and serves the dashboard.
+A stack is a set of components. Two are required: the orchestrator decides where the steps run, and the artifact store keeps their outputs. The others are optional, for example a container registry, an experiment tracker (MLflow, Weights & Biases), a model registry, or a step operator that runs one step on a GPU machine. Each component has flavors: `zenml orchestrator flavor list` in ZenML 0.99.0 shows 19 orchestrators, among them `local`, `local_docker`, `kubernetes`, `kubeflow`, `airflow`, `vertex`, and `sagemaker`; the artifact store has 6 flavors, among them `local`, `s3`, `gcp`, and `azure`. The ZenML server records runs, artifact versions, and stacks; locally it keeps them in SQLite and serves the dashboard.
 
 On screen, `pipeline.py`: the three steps call `split`, `build`, and `scores` from `src/` of the homework, the pipeline body is four lines, and the only line about infrastructure is `DockerSettings` with the path to `pyproject.toml`.
+
+In the terminal, the flavors of each component type, with the integrations that are not installed: 19 orchestrators, 6 artifact stores, 7 container registries, 6 experiment trackers, 10 step operators, and 6 deployers in ZenML 0.99.0.
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml orchestrator flavor list         # where the steps run: local, local_docker, kubernetes, kubeflow, airflow, vertex, sagemaker, and 12 more
+uv run zenml artifact-store flavor list       # where the outputs go: local, s3, gcp, azure, b2, digitalocean
+uv run zenml container-registry flavor list   # where the images go: default, dockerhub, aws, gcp, azure, github, digitalocean
+uv run zenml experiment-tracker flavor list   # mlflow, wandb, neptune, comet, vertex, trackio
+uv run zenml step-operator flavor list        # one step on other hardware: sagemaker, vertex, kubernetes, modal, and 6 more
+uv run zenml deployer flavor list             # a pipeline as an HTTP service: local, docker, kubernetes, aws, gcp, huggingface
+```
+
+An optional component joins a stack the same way, shown and not run: the integration `mlflow` is not installed in `seminar_zenml/.venv`, and a step logs to the tracker only with `@step(experiment_tracker="mlflow")`.
+
+```sh
+# uv run zenml integration install mlflow --uv -y                # --uv: installs with uv; -y: no confirmation
+# uv run zenml experiment-tracker register mlflow --flavor=mlflow   # mlflow: the name of the new component; local MLflow needs no attributes
+# uv run zenml stack update default -e mlflow                     # -e: the experiment tracker of the stack default
+```
 
 ## 3:00-5:30 Demo 1: the local stack runs the steps and caches them
 
@@ -58,6 +82,14 @@ The first command prints `Using cached version of step` 3 times and `All steps o
 
 ## 5:30-8:00 Demo 2: the same code runs in Docker
 
+Shown and not run: these commands of [README.md](README.md#set-up-before-the-talk) registered the stack `docker` before the talk, and a second registration fails with `EntityExistsError`.
+
+```sh
+# uv run zenml orchestrator register docker --flavor=local_docker --run_args='{"remove": true}'   # a container per step, deleted after the step
+# uv run zenml container-registry register registry --flavor=default --uri=localhost:5001       # the address of zenml-registry
+# uv run zenml stack register docker -o docker -a default -c registry                          # -o orchestrator, -a artifact store, -c container registry
+```
+
 ```sh
 export UV_PROJECT=seminar_zenml
 export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
@@ -77,6 +109,21 @@ uv run python -m seminar_zenml.pipeline --no-cache   # --no-cache: every step ru
 
 The stack for AWS in [`examples/stack_kubernetes.sh`](examples/stack_kubernetes.sh) is registered by the same commands as `docker`, with other flavors: the orchestrator `kubernetes`, the artifact store `s3`, the container registry `aws` (ECR), plus `zenml integration install kubernetes s3 aws` for their packages. Credentials go into a service connector, which each component references by name. The pods report to the ZenML server, so this stack needs a deployed server: with `zenml login --local`, ZenML refuses to run it. I did not run this stack: I have no cluster. The comparison of the two stacks is in [`examples/README.md`](examples/README.md).
 
+Shown and not run: the commands of `stack_kubernetes.sh` need an AWS account, an EKS cluster, and a deployed ZenML server.
+
+```sh
+# uv run zenml integration install kubernetes s3 aws --uv -y
+# uv run zenml login "$ZENML_SERVER"                                           # a deployed server: the local one refuses remote orchestrators
+# uv run zenml service-connector register aws --type aws --auto-configure      # the credentials of the AWS CLI
+# uv run zenml orchestrator register eks --flavor=kubernetes                   # a pod per step
+# uv run zenml orchestrator connect eks --connector aws --resource-id "$EKS_CLUSTER"
+# uv run zenml artifact-store register s3 --flavor=s3 --path="$S3_BUCKET"
+# uv run zenml artifact-store connect s3 --connector aws --resource-id "$S3_BUCKET"
+# aws ecr create-repository --repository-name zenml
+# uv run zenml container-registry register ecr --flavor=aws --uri="$ECR_REGISTRY"
+# uv run zenml container-registry connect ecr --connector aws --resource-id "$ECR_REGISTRY"
+# uv run zenml stack register eks -o eks -a s3 -c ecr
+```
 ## 9:00-10:00 What I liked and what got in the way
 
 What I liked: the only line about infrastructure in `pipeline.py` is the Docker settings; artifacts, their versions, and the cache come without extra code; the dashboard shows the graph of every run.
@@ -90,3 +137,34 @@ What got in the way, all on this project:
 - `save_artifact` outside a step stored the DataFrame with cloudpickle until I passed the pandas materializer.
 
 DVC stays for the data versions, and MLflow could be attached to the stack as an experiment tracker; I did not show that.
+
+## After the talk: delete the runs and the pipeline
+
+Both ways keep the stacks, the artifact `wine`, and the image build, so the demo runs again with `Reusing existing build`. Every run, with the pipeline `wine_quality` kept:
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml pipeline runs list   # the runs with their names and ids
+# One run: uv run zenml pipeline runs delete RUN_NAME_OR_ID -y
+uv run python -c '
+from zenml.client import Client
+for run in Client().list_pipeline_runs(size=10000).items:
+    Client().delete_pipeline_run(run.id)
+'
+```
+
+The pipeline with all its runs:
+
+```sh
+export UV_PROJECT=seminar_zenml
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export ZENML_ANALYTICS_OPT_IN=false
+
+uv run zenml pipeline list                     # the pipelines
+uv run zenml pipeline delete wine_quality -y   # -y: no confirmation
+```

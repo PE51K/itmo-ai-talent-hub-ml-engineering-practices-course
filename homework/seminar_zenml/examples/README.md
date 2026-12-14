@@ -112,7 +112,7 @@ export ZENML_ANALYTICS_OPT_IN=false
 uv run zenml login --local   # --local: starts a local server in the background and connects to it
 ```
 
-The Runs and Pipelines pages stay empty until the first run, and the Artifacts page in the open-source version only advertises ZenML Pro, so the artifacts are seen through the command line or `inspect_runs.py`.
+The Runs and Pipelines pages stay empty until the first run, and the Artifacts and Models pages in the open-source version only advertise ZenML Pro and name the commands `zenml artifact list` and `zenml model list`, so the artifacts are seen through the command line or `inspect_runs.py`. The Deployments page lists pipelines that `zenml pipeline deploy` runs as HTTP services through the deployer of the stack; it is empty here.
 
 | Page | Address | Content |
 |---|---|---|
