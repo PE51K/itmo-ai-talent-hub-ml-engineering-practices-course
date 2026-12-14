@@ -1,12 +1,13 @@
 # ZenML pipeline over the homework code
 
-[`pipeline.py`](pipeline.py) runs the split, the training, and the scoring of [`src/train.py`](../src/train.py) and [`src/evaluate.py`](../src/evaluate.py) as a ZenML pipeline of three steps, and the same file runs on two ZenML stacks: `default` runs the steps in the local Python process, `docker` runs each step in its own Docker container. The folder is a separate uv project with ZenML 0.99.0, so the 96 packages of its `uv.lock` stay out of `homework/uv.lock`. [`notes.md`](notes.md) is the plan of the 10-minute seminar talk "ZenML: переносимый MLOps-stack" on this code.
+[`pipeline.py`](pipeline.py) runs the split, the training, and the scoring of [`src/train.py`](../src/train.py) and [`src/evaluate.py`](../src/evaluate.py) as a ZenML pipeline of three steps, and the same file runs on two ZenML stacks: `default` runs the steps in the local Python process, `docker` runs each step in its own Docker container. The folder is a separate uv project with ZenML 0.99.0, so the 96 packages of its `uv.lock` stay out of `homework/uv.lock`. [`notes_full.md`](notes_full.md) is the plan of the 10-minute seminar talk "ZenML: переносимый MLOps-stack" on this code, and [`notes.md`](notes.md) lists only what the talk opens and runs, in order.
 
 | File | Content |
 |---|---|
 | [`pipeline.py`](pipeline.py) | Steps `split_data`, `train_model`, and `evaluate_model`, the pipeline `wine_quality`, and its command line |
 | [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | ZenML with the local server, pandas, PyArrow, scikit-learn, and PyYAML; the Docker image installs the versions of `uv.lock` |
-| [`notes.md`](notes.md) | What to say and show in the talk, minute by minute |
+| [`notes_full.md`](notes_full.md) | What to say and show in the talk, minute by minute |
+| [`notes.md`](notes.md) | The files, commands, and dashboard pages of the talk, in order |
 | [`examples/`](examples/README.md) | ZenML from the start: its abstractions, the Kubeflow version of the pipeline without ZenML, and a local and a Kubernetes stack for `pipeline.py` |
 
 ## Data, parameters, and cache
