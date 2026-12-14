@@ -68,7 +68,7 @@ The server row is a hard requirement: before a run, ZenML raises an error when t
 
 ## Run the examples
 
-Every command runs from `homework/`. Without `UV_PROJECT=seminar_zenml`, `uv run` uses the environment of `homework/`, which has no ZenML, and the import fails with `ModuleNotFoundError: No module named 'zenml'`; the other variables are explained in [`../README.md`](../README.md#set-up-before-the-talk). The two scripts set the variables and go to `homework/` themselves.
+Every command runs from `homework/`. Without `UV_PROJECT=seminar_zenml`, `uv run` uses the environment of `homework/`, which has no ZenML, and every command that imports ZenML fails with `ModuleNotFoundError: No module named 'zenml'`; `kubeflow.py` imports only `kfp` and `src/`, so it runs in either environment; the other variables are explained in [`../README.md`](../README.md#set-up-before-the-talk). The two scripts set the variables and go to `homework/` themselves.
 
 ```sh
 export UV_PROJECT=seminar_zenml
@@ -78,7 +78,8 @@ export ZENML_ANALYTICS_OPT_IN=false
 
 uv run python -m seminar_zenml.examples.inspect_runs   # the last 5 runs, then the steps and outputs of the newest
 bash seminar_zenml/examples/stack_local.sh             # registers the stack laptop, makes it active, runs the pipeline
-# --with: kfp for this command only, outside uv.lock; the argument is the YAML file to write
+# --with: kfp for this command only, outside uv.lock; the argument is the YAML file to write.
+# The command only compiles the pipeline; a cluster with Kubeflow Pipelines runs the YAML file.
 uv run --with kfp==2.18.3 python -m seminar_zenml.examples.kubeflow /tmp/wine_quality.yaml
 ```
 
