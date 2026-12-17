@@ -26,6 +26,16 @@ def describe(rec):
     )
 
 
+def missing(get, *args):
+    try:
+        get(*args)
+    except MlflowException as e:
+        if e.error_code != "RESOURCE_DOES_NOT_EXIST":
+            raise
+        return True
+    return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="semantic version, such as 0.1.0")
@@ -34,15 +44,11 @@ def main():
     if "/ml/mlflow" not in mlflow.get_tracking_uri():
         raise SystemExit("Set MLFLOW_TRACKING_URI to <gitlab>/api/v4/projects/<id>/ml/mlflow")
     client = MlflowClient()
-    try:
-        client.get_model_version(MODEL_NAME, version)
-    except MlflowException as e:
-        if e.error_code != "RESOURCE_DOES_NOT_EXIST":
-            raise
-    else:
+    if not missing(client.get_model_version, MODEL_NAME, version):
         print(f"{MODEL_NAME} {version} exists and is kept; register a new model as a new version")
         return
-    if not client.search_registered_models(f"name='{MODEL_NAME}'"):
+    # GitLab supports get_registered_model, not search_registered_models.
+    if missing(client.get_registered_model, MODEL_NAME):
         client.create_registered_model(
             MODEL_NAME, description="Regression of the quality score of UCI Wine Quality wines"
         )
