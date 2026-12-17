@@ -5,10 +5,15 @@ default:
   before_script:
     - cd homework
     - uv sync --locked
+  # The cache keeps the downloaded wheels and pre-commit hooks for the next jobs and pipelines.
+  cache:
+    key:
+      files: [homework/uv.lock, homework/.pre-commit-config.yaml]
+    paths: [.uv-cache, .pre-commit-cache]
 
 variables:
-  # The build directory is a separate mount, so uv copies packages instead of hard-linking them.
-  UV_LINK_MODE: copy
+  UV_CACHE_DIR: $CI_PROJECT_DIR/.uv-cache
+  PRE_COMMIT_HOME: $CI_PROJECT_DIR/.pre-commit-cache
   # A full clone has the data-v* tags that src.log_run looks up for the data version.
   GIT_DEPTH: "0"
   # The version that register-model creates in the model registry; a version is never replaced.

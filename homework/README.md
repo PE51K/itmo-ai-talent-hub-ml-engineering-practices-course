@@ -118,7 +118,7 @@ Every call adds three new runs. Without `MLFLOW_TRACKING_URI`, MLflow writes the
 
 ## Check, test, and train in GitLab CI
 
-[`.gitlab-ci.yml`](../.gitlab-ci.yml) at the repository root runs the commands of this README on every push to the GitLab copy of the repository. Each job runs in the image `ghcr.io/astral-sh/uv:0.10.7-python3.14-trixie`, which has uv 0.10.7 and Python 3.14.3, and starts with `uv sync --locked` in this folder, so CI uses the package versions of `uv.lock`:
+[`.gitlab-ci.yml`](../.gitlab-ci.yml) at the repository root runs the commands of this README on every push to the GitLab copy of the repository. Each job runs in the image `ghcr.io/astral-sh/uv:0.10.7-python3.14-trixie`, which has uv 0.10.7 and Python 3.14.3, and starts with `uv sync --locked` in this folder, so CI uses the package versions of `uv.lock`. The GitLab cache keeps the downloaded wheels in `.uv-cache/` and the pre-commit hooks in `.pre-commit-cache/` for the next jobs, until `uv.lock` or `.pre-commit-config.yaml` changes:
 
 | Job | Commands | Starts when |
 |---|---|---|
@@ -129,7 +129,7 @@ Every call adds three new runs. Without `MLFLOW_TRACKING_URI`, MLflow writes the
 
 A fresh clone has `artifacts/metrics.json` but no data and no model, and `dvc repro` would rebuild the data and the model but skip `evaluate`, whose inputs then match `dvc.lock` again; `--force` makes `smoke-train` score the model it trained. A command that exits with an error fails its job and the pipeline, and GitLab does not start the jobs that need the failed one, so no model is trained or registered after a lint or test error. `smoke-train` keeps `artifacts/metrics.json`, `artifacts/model.pkl`, and `data/prepared/wine.csv` as job artifacts, and `register-model` reads them.
 
-The CI jobs log to the MLflow-compatible API of GitLab, which reads two CI/CD variables of the project: `MLFLOW_TRACKING_URI`, set to `https://gitlab.com/api/v4/projects/<project ID>/ml/mlflow`, and `MLFLOW_TRACKING_TOKEN`, a masked access token with the `api` scope that git does not store. `src.log_run` logs the last `dvc repro` as one run of the experiment `wine-quality` in Model experiments:
+The CI jobs log to the MLflow-compatible API of GitLab, which reads two CI/CD variables of the project: `MLFLOW_TRACKING_URI`, set to `<GitLab URL>/api/v4/projects/<project ID>/ml/mlflow`, and `MLFLOW_TRACKING_TOKEN`, a masked access token with the `api` scope that git does not store. `src.log_run` logs the last `dvc repro` as one run of the experiment `wine-quality` in Model experiments:
 
 | Kind | Content |
 |---|---|
@@ -141,7 +141,7 @@ The CI jobs log to the MLflow-compatible API of GitLab, which reads two CI/CD va
 GitLab stores run artifacts without folders and does not support the logged models of MLflow 3 ([MLflow client compatibility](https://docs.gitlab.com/user/project/ml/experiment_tracking/mlflow_client/)), so `src.log_run` saves the model with `save_model` and uploads its files one by one instead of calling `log_model`. After the upload it downloads the files, loads the model, and fails if its predictions on the test rows differ from those of `artifacts/model.pkl`. `src.register VERSION` creates the model `wine-quality-regressor` in the model registry if it is missing and its version `VERSION` with the same parameters, metrics, tags, and files and a description of the dataset; a version that exists is kept. The same commands run locally with both variables exported:
 
 ```sh
-export MLFLOW_TRACKING_URI=https://gitlab.com/api/v4/projects/<project ID>/ml/mlflow
+export MLFLOW_TRACKING_URI=<GitLab URL>/api/v4/projects/<project ID>/ml/mlflow
 export MLFLOW_TRACKING_TOKEN=...          # an access token with the api scope
 uv run dvc repro
 uv run python -m src.log_run
