@@ -58,7 +58,7 @@ def main():
     )
     # The run of a model version has an artifact URI that MLflow cannot list; models:/ resolves it.
     log(model_version.run_id, rec, f"models:/{MODEL_NAME}/{version}")
-    print(f"Registered {MODEL_NAME} {model_version.version}: {describe(rec)}")
+    print(f"Registered {MODEL_NAME} {version}: {describe(rec)}")
 
 
 if __name__ == "__main__":
