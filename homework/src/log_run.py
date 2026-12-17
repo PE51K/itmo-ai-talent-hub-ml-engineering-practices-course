@@ -65,8 +65,8 @@ def record():
     }
 
 
-def log(run_id, rec):
-    """Log rec, metrics.json, and the model to run_id, then reload the model from the server."""
+def log(run_id, rec, model_uri):
+    """Log rec, metrics.json, and the model to run_id, then reload the model from model_uri."""
     client = MlflowClient()
     now = int(time.time() * 1000)
     client.log_batch(
@@ -89,17 +89,17 @@ def log(run_id, rec):
             client.log_artifact(run_id, str(file))
     with TemporaryDirectory() as tmp:
         restored = mlflow.sklearn.load_model(
-            mlflow.artifacts.download_artifacts(run_id=run_id, dst_path=tmp)
+            mlflow.artifacts.download_artifacts(model_uri, dst_path=tmp)
         )
         if not np.array_equal(restored.predict(x_test), model.predict(x_test)):
-            raise RuntimeError(f"The model of run {run_id} predicts differently from {MODEL}")
+            raise RuntimeError(f"The model at {model_uri} predicts differently from {MODEL}")
 
 
 def main():
     rec = record()
     mlflow.set_experiment(EXPERIMENT)
     with mlflow.start_run(run_name=PARAMS["train"]["model"]) as run:
-        log(run.info.run_id, rec)
+        log(run.info.run_id, rec, f"runs:/{run.info.run_id}/")
     print(f"Logged run {run.info.run_id} of experiment {EXPERIMENT} to {mlflow.get_tracking_uri()}")
     print(f"Params: {rec['params']}")
     print(f"Metrics: {rec['metrics']}")
