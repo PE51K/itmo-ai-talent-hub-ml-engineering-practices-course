@@ -69,12 +69,17 @@ def log(run_id, rec, model_uri):
     """Log rec, metrics.json, and the model to run_id, then reload the model from model_uri."""
     client = MlflowClient()
     now = int(time.time() * 1000)
+    tags = rec["tags"].copy()
+    job_id = tags.pop("gitlab.CI_JOB_ID", None)
     client.log_batch(
         run_id,
         metrics=[Metric(k, v, now, 0) for k, v in rec["metrics"].items()],
         params=[Param(k, str(v)) for k, v in rec["params"].items()],
-        tags=[RunTag(k, v) for k, v in rec["tags"].items()],
+        tags=[RunTag(k, v) for k, v in tags.items()],
     )
+    # GitLab links the run to the job on set_tag of gitlab.CI_JOB_ID, not on log_batch.
+    if job_id:
+        client.set_tag(run_id, "gitlab.CI_JOB_ID", job_id)
     client.log_dict(run_id, rec["dataset"], "dataset.json")
     client.log_artifact(run_id, str(METRICS))
     x_train, x_test, _, _ = split(pd.read_csv(PREPARED))
