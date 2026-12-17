@@ -9,12 +9,16 @@ The project predicts the quality score of Portuguese Vinho Verde wines from 11 p
 | [`src/train.py`](src/train.py) | Reads `params.yaml`, defines the split and the models, fits the model of the `train` section on the training rows of `data/prepared/wine.csv`, writes `artifacts/model.pkl` |
 | [`src/evaluate.py`](src/evaluate.py) | Scores `artifacts/model.pkl` and the training mean on the test rows, writes `artifacts/metrics.json` |
 | [`src/experiments.py`](src/experiments.py) | Trains every model of the `experiments` section of `params.yaml` on one split, logs each as an MLflow run, writes `artifacts/experiments.json` |
+| [`src/log_run.py`](src/log_run.py) | Logs the parameters, metrics, and model of the last `dvc repro` as one MLflow run |
+| [`src/register.py`](src/register.py) | Registers the model of the last `dvc repro` as a version in the GitLab model registry |
+| [`tests/`](tests) | pytest checks of the prepared data, `src.prepare`, the split, and the model of the stage `train` |
 | [`params.yaml`](params.yaml) | The split, the model of the stage `train`, and the models of `src.experiments` |
 | [`dvc.yaml`](dvc.yaml), [`dvc.lock`](dvc.lock) | DVC stages `get_data`, `prepare`, `train`, and `evaluate`; the MD5 hashes of their dependencies and outputs and the values of their parameters |
 | [`.dvc/config`](.dvc/config) | DVC remote `storage` |
 | [`data/README.md`](data/README.md) | Source, license, columns, and files of the dataset |
-| [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | Dependencies (exact versions in `uv.lock`) and Ruff settings |
+| [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | Dependencies (exact versions in `uv.lock`), Ruff and pytest settings |
 | [`.pre-commit-config.yaml`](.pre-commit-config.yaml) | Whitespace, YAML, TOML, and file size hooks; `ruff check` and `ruff format` |
+| [`../.gitlab-ci.yml`](../.gitlab-ci.yml) | GitLab CI jobs `lint`, `test`, `smoke-train`, and `register-model` |
 | [`reports/`](reports) | Homework reports `hw-N.md` with screenshots in `reports/images/` |
 | [`seminar_zenml/`](seminar_zenml/README.md) | A seminar talk on ZenML: the split, training, and scoring of `src/` as a ZenML pipeline, a separate uv project |
 
@@ -34,6 +38,7 @@ uv sync --locked
 
 ```sh
 uv run dvc repro          # run the stages whose dependencies or parameters changed
+uv run dvc repro --force  # run every stage, also those that match dvc.lock
 uv run dvc dag            # print the graph of the stages
 uv run dvc status         # compare the dependencies and outputs with dvc.lock
 uv run dvc params diff    # parameters changed since the last commit
@@ -72,9 +77,13 @@ uv run pre-commit install         # once: run the hooks on every git commit
 uv run pre-commit run --all-files
 uv run ruff check .               # Ruff alone, without the other hooks
 uv run ruff format --check .
+uv run dvc repro prepare          # the tests read data/prepared/wine.csv
+uv run pytest
 ```
 
 The hooks trim trailing whitespace, fix missing final newlines, parse YAML and TOML files, reject files over 500 KB, and run `ruff check` and `ruff format` with the rules in `pyproject.toml`. Ruff is a dev dependency, so the hooks and `uv run ruff` use the one version in `uv.lock`. The line `files: ^homework/` in the config limits them to this folder, because pre-commit runs from the repository root. `pre-commit run --all-files` checks only files tracked by git, so a new file needs `git add` first.
+
+The tests in [`tests/`](tests) check the data and the training. [`test_data.py`](tests/test_data.py) checks that `data/prepared/wine.csv` has the columns of the raw files and `is_red`, no missing value, no repeated row, and quality scores from 0 to 10, and runs `src.prepare` on two small files: it must mark the color and drop a repeated row of one file but keep a white wine with the measurements of a red one. [`test_train.py`](tests/test_train.py) checks that the split is the same on every call and holds out 20% of the rows, that the model of the `train` section has a lower test RMSE than the training mean, and that an unknown model name stops training. With the `src/prepare.py` of `data-v1`, which keeps the repeated rows, both data tests fail.
 
 ## Set the model in params.yaml
 
@@ -106,3 +115,37 @@ uv run mlflow ui --port 8080       # open http://127.0.0.1:8080
 | Model | The fitted model in the MLflow sklearn format, serialized with skops, with an input example of 5 training rows |
 
 Every call adds three new runs. Without `MLFLOW_TRACKING_URI`, MLflow writes the runs into `mlflow.db` and the models into `mlruns/` in this folder, and `mlflow ui` reads the same `mlflow.db`; with the variable set, the runs go to that server. The UI runs on port 8080 because on macOS the AirPlay receiver of ControlCenter listens on port 5000, the MLflow default. The script also writes the parameters, the metrics, the per-fold errors, and the run IDs of all three runs into `artifacts/experiments.json`, which git tracks.
+
+## Check, test, and train in GitLab CI
+
+[`.gitlab-ci.yml`](../.gitlab-ci.yml) at the repository root runs the commands of this README on every push to the GitLab copy of the repository. Each job runs in the image `ghcr.io/astral-sh/uv:0.10.7-python3.14-trixie`, which has uv 0.10.7 and Python 3.14.3, and starts with `uv sync --locked` in this folder, so CI uses the package versions of `uv.lock`:
+
+| Job | Commands | Starts when |
+|---|---|---|
+| `lint` | `uv run pre-commit run --all-files` | At once |
+| `test` | `uv run dvc repro prepare`, `uv run pytest` | At once |
+| `smoke-train` | `uv run dvc repro --force`, `uv run python -m src.log_run` | `lint` and `test` passed |
+| `register-model` | `uv run python -m src.register 0.1.0` | `smoke-train` passed, on `main` only |
+
+A fresh clone has `artifacts/metrics.json` but no data and no model, and `dvc repro` would rebuild the data and the model but skip `evaluate`, whose inputs then match `dvc.lock` again; `--force` makes `smoke-train` score the model it trained. A command that exits with an error fails its job and the pipeline, and GitLab does not start the jobs that need the failed one, so no model is trained or registered after a lint or test error. `smoke-train` keeps `artifacts/metrics.json`, `artifacts/model.pkl`, and `data/prepared/wine.csv` as job artifacts, and `register-model` reads them.
+
+The CI jobs log to the MLflow-compatible API of GitLab, which reads two CI/CD variables of the project: `MLFLOW_TRACKING_URI`, set to `https://gitlab.com/api/v4/projects/<project ID>/ml/mlflow`, and `MLFLOW_TRACKING_TOKEN`, a masked access token with the `api` scope that git does not store. `src.log_run` logs the last `dvc repro` as one run of the experiment `wine-quality` in Model experiments:
+
+| Kind | Content |
+|---|---|
+| Parameters | The split (`test_size`, `seed`, `n_train`, `n_test`) and the `train` section of `params.yaml` |
+| Metrics | `test_rmse`, `test_mae`, `test_r2` of the model and `train_mean_test_*` of the training mean, from `artifacts/metrics.json` |
+| Tags | `data_version`, `data_md5`, `git_commit`; in CI `gitlab.CI_JOB_ID`, by which GitLab links the run to its job, `ci_job_url`, and `ci_pipeline_url` |
+| Artifacts | The files that `mlflow.sklearn.save_model` writes for `artifacts/model.pkl` (`MLmodel`, `model.skops`, the environment, the input example), `metrics.json`, and `dataset.json` with the source, license, data version, MD5, rows, features, and target |
+
+GitLab stores run artifacts without folders and does not support the logged models of MLflow 3 ([MLflow client compatibility](https://docs.gitlab.com/user/project/ml/experiment_tracking/mlflow_client/)), so `src.log_run` saves the model with `save_model` and uploads its files one by one instead of calling `log_model`. After the upload it downloads the files, loads the model, and fails if its predictions on the test rows differ from those of `artifacts/model.pkl`. `src.register VERSION` creates the model `wine-quality-regressor` in the model registry if it is missing and its version `VERSION` with the same parameters, metrics, tags, and files and a description of the dataset; a version that exists is kept. The same commands run locally with both variables exported:
+
+```sh
+export MLFLOW_TRACKING_URI=https://gitlab.com/api/v4/projects/<project ID>/ml/mlflow
+export MLFLOW_TRACKING_TOKEN=...          # an access token with the api scope
+uv run dvc repro
+uv run python -m src.log_run
+uv run python -m src.register 0.1.0
+```
+
+Without `MLFLOW_TRACKING_URI`, `src.log_run` writes the run into `mlflow.db` and `mlruns/` like `src.experiments`, and `src.register` stops, because only GitLab sets a version from the tag `gitlab.version`.

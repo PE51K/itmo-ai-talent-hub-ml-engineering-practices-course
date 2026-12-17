@@ -14,8 +14,14 @@ dependencies = [
 dev = [
     "dvc>=3.67.1",
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+# Tests import src from this folder and read data/ and params.yaml relative to it.
+pythonpath = ["."]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100

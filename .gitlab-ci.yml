@@ -1,0 +1,55 @@
+# The jobs run the commands of homework/README.md. The image has uv 0.10.7 and Python 3.14.3,
+# the versions of the local runs, and `uv sync --locked` installs the packages of homework/uv.lock.
+default:
+  image: ghcr.io/astral-sh/uv:0.10.7-python3.14-trixie
+  before_script:
+    - cd homework
+    - uv sync --locked
+
+variables:
+  # The build directory is a separate mount, so uv copies packages instead of hard-linking them.
+  UV_LINK_MODE: copy
+  # A full clone has the data-v* tags that src.log_run looks up for the data version.
+  GIT_DEPTH: "0"
+  # The version that register-model creates in the model registry; a version is never replaced.
+  MODEL_VERSION: "0.1.0"
+
+stages:
+  - check
+  - train
+  - register
+
+lint:
+  stage: check
+  script:
+    - uv run pre-commit run --all-files --show-diff-on-failure
+
+test:
+  stage: check
+  script:
+    - uv run dvc repro prepare
+    - uv run pytest
+
+smoke-train:
+  stage: train
+  needs: [lint, test]
+  script:
+    # MLFLOW_TRACKING_URI and MLFLOW_TRACKING_TOKEN are project CI/CD variables; without them
+    # MLflow would log into a file inside the job container.
+    - test -n "$MLFLOW_TRACKING_URI" && test -n "$MLFLOW_TRACKING_TOKEN"
+    # --force reruns evaluate, whose inputs and the committed metrics.json match dvc.lock.
+    - uv run dvc repro --force
+    - uv run python -m src.log_run
+  artifacts:
+    paths:
+      - homework/artifacts/metrics.json
+      - homework/artifacts/model.pkl
+      - homework/data/prepared/wine.csv
+
+register-model:
+  stage: register
+  needs: [smoke-train]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - uv run python -m src.register "$MODEL_VERSION"
